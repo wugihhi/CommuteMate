@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import project.group1.commutemate.User.CurrentUserService;
 import project.group1.commutemate.exception.RideChatAccessException;
 import project.group1.commutemate.exception.RideChatNotFoundException;
 import project.group1.commutemate.exception.RideChatValidationException;
@@ -21,6 +20,7 @@ import project.group1.commutemate.exception.RideOperationException;
 import project.group1.commutemate.model.Profile;
 import project.group1.commutemate.model.RideChatView;
 import project.group1.commutemate.model.RideMessageView;
+import project.group1.commutemate.service.CurrentUserService;
 import project.group1.commutemate.service.NotificationService;
 import project.group1.commutemate.service.RideChatService;
 

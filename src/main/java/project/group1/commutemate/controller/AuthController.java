@@ -8,9 +8,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import project.group1.commutemate.User.CurrentUserService;
 import project.group1.commutemate.model.Profile;
 import project.group1.commutemate.model.Role;
+import project.group1.commutemate.service.CurrentUserService;
 
 /**
  * Renders the sign-in / sign-up page (Epic 1).

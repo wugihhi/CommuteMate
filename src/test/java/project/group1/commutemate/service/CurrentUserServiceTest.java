@@ -1,4 +1,4 @@
-package project.group1.commutemate.User;
+package project.group1.commutemate.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,10 +15,13 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import project.group1.commutemate.RewardService;
-import project.group1.commutemate.RewardSummary;
 import project.group1.commutemate.model.Profile;
+import project.group1.commutemate.model.RewardSummary;
 import project.group1.commutemate.model.Role;
+import project.group1.commutemate.model.User;
+import project.group1.commutemate.repository.UserRepository;
+import project.group1.commutemate.service.CurrentUserService;
+import project.group1.commutemate.service.RewardService;
 
 /**
  * Unit tests for {@link CurrentUserService}.

@@ -11,12 +11,12 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
-import project.group1.commutemate.User.CurrentUserService;
 import project.group1.commutemate.model.LocationCoordinates;
 import project.group1.commutemate.model.Profile;
 import project.group1.commutemate.model.RequestStatus;
 import project.group1.commutemate.model.Ride;
 import project.group1.commutemate.model.RideRequest;
+import project.group1.commutemate.service.CurrentUserService;
 import project.group1.commutemate.service.NotificationService;
 import project.group1.commutemate.service.RideChatService;
 import project.group1.commutemate.service.RideCoordinationService;

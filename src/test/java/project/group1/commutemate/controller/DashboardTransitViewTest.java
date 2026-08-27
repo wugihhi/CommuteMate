@@ -19,13 +19,13 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import project.group1.commutemate.User.CurrentUserService;
 import project.group1.commutemate.model.BusArrival;
 import project.group1.commutemate.model.CampusDepartures;
 import project.group1.commutemate.model.Profile;
 import project.group1.commutemate.model.Role;
 import project.group1.commutemate.model.ServiceAlert;
 import project.group1.commutemate.model.TransitInfo;
+import project.group1.commutemate.service.CurrentUserService;
 import project.group1.commutemate.service.TransitService;
 
 /**

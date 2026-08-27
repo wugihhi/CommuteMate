@@ -1,10 +1,10 @@
-package project.group1.commutemate.User;
+package project.group1.commutemate.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import project.group1.commutemate.service.RideCoordinationService;
-import project.group1.commutemate.service.RideService;
+import project.group1.commutemate.model.User;
+import project.group1.commutemate.repository.UserRepository;
 
 /**
  * Updates a member's full name and keeps every denormalized copy of it in

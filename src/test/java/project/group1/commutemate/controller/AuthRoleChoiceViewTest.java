@@ -18,7 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import project.group1.commutemate.User.CurrentUserService;
+import project.group1.commutemate.service.CurrentUserService;
 
 /**
  * Guards the sign-up role picker. The "both" role was dropped from the design,

@@ -4,8 +4,8 @@ import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
-import project.group1.commutemate.User.CurrentUserService;
 import project.group1.commutemate.model.Profile;
+import project.group1.commutemate.service.CurrentUserService;
 import project.group1.commutemate.service.NotificationService;
 
 /**

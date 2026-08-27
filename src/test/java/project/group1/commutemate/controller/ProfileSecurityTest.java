@@ -13,12 +13,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
 
-import project.group1.commutemate.Config.SecurityConfig;
-import project.group1.commutemate.User.CurrentUserService;
-import project.group1.commutemate.User.CustomUserDetailsService;
-import project.group1.commutemate.User.ProfileUpdateService;
-import project.group1.commutemate.User.UserRepository;
+import project.group1.commutemate.config.SecurityConfig;
+import project.group1.commutemate.repository.UserRepository;
+import project.group1.commutemate.service.CurrentUserService;
+import project.group1.commutemate.service.CustomUserDetailsService;
 import project.group1.commutemate.service.NotificationService;
+import project.group1.commutemate.service.ProfileUpdateService;
 
 /**
  * Unlike ProfileControllerTest, this suite leaves Spring Security's filter

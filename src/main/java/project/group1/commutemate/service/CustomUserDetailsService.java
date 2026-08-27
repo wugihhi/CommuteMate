@@ -1,9 +1,12 @@
-package project.group1.commutemate.User;
+package project.group1.commutemate.service;
 
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+
+import project.group1.commutemate.model.User;
+import project.group1.commutemate.repository.UserRepository;
 
 @Service
 public class CustomUserDetailsService implements UserDetailsService {

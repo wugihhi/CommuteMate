@@ -1,4 +1,4 @@
-package project.group1.commutemate.User;
+package project.group1.commutemate.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -20,6 +20,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import project.group1.commutemate.controller.RegisterController;
+import project.group1.commutemate.model.User;
+import project.group1.commutemate.repository.UserRepository;
 
 @WebMvcTest(controllers = RegisterController.class)
 @AutoConfigureMockMvc(addFilters = false)

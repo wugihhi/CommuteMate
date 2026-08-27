@@ -1,4 +1,4 @@
-package project.group1.commutemate.Config;
+package project.group1.commutemate.config;
 
 import java.time.Clock;
 import java.time.ZoneId;

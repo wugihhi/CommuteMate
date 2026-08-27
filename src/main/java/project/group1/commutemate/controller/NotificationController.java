@@ -11,9 +11,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 
 import jakarta.servlet.http.HttpServletResponse;
-import project.group1.commutemate.User.CurrentUserService;
 import project.group1.commutemate.model.Notification;
 import project.group1.commutemate.model.Profile;
+import project.group1.commutemate.service.CurrentUserService;
 import project.group1.commutemate.service.NotificationService;
 import project.group1.commutemate.service.RideService;
 

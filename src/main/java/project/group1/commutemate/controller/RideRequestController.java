@@ -7,11 +7,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
 
-import project.group1.commutemate.User.CurrentUserService;
 import project.group1.commutemate.exception.RideOperationException;
 import project.group1.commutemate.model.Profile;
 import project.group1.commutemate.model.Ride;
 import project.group1.commutemate.model.RideRequest;
+import project.group1.commutemate.service.CurrentUserService;
 import project.group1.commutemate.service.NotificationService;
 import project.group1.commutemate.service.RideCoordinationService;
 

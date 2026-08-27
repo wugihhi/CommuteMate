@@ -1,4 +1,4 @@
-package project.group1.commutemate;
+package project.group1.commutemate.model;
 
 /**
  * A driver's aggregated reward totals, computed from a single pass over

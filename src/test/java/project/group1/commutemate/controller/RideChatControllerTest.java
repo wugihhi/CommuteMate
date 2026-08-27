@@ -27,7 +27,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import project.group1.commutemate.User.CurrentUserService;
 import project.group1.commutemate.exception.RideChatAccessException;
 import project.group1.commutemate.exception.RideChatNotFoundException;
 import project.group1.commutemate.exception.RideChatValidationException;
@@ -36,6 +35,7 @@ import project.group1.commutemate.model.Ride;
 import project.group1.commutemate.model.RideChatView;
 import project.group1.commutemate.model.RideMessageView;
 import project.group1.commutemate.model.Role;
+import project.group1.commutemate.service.CurrentUserService;
 import project.group1.commutemate.service.NotificationService;
 import project.group1.commutemate.service.RideChatService;
 

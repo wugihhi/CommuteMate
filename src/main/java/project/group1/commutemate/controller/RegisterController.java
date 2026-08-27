@@ -1,4 +1,4 @@
-package project.group1.commutemate.User;
+package project.group1.commutemate.controller;
 
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -13,7 +13,10 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 
+import project.group1.commutemate.model.RegisterRequest;
 import project.group1.commutemate.model.Role;
+import project.group1.commutemate.model.User;
+import project.group1.commutemate.repository.UserRepository;
 
 @Controller
 public class RegisterController {

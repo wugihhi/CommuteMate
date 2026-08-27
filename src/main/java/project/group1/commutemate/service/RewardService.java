@@ -1,14 +1,13 @@
-package project.group1.commutemate;
+package project.group1.commutemate.service;
 
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 
 import project.group1.commutemate.model.RequestStatus;
+import project.group1.commutemate.model.RewardSummary;
 import project.group1.commutemate.model.Ride;
 import project.group1.commutemate.model.RideRequest;
-import project.group1.commutemate.service.RideCoordinationService;
-import project.group1.commutemate.service.RideService;
 
 /**
  * Epic 4 — Incentives & Rewards.

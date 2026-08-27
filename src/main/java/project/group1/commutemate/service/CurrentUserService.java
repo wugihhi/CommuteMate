@@ -1,4 +1,4 @@
-package project.group1.commutemate.User;
+package project.group1.commutemate.service;
 
 import java.util.Optional;
 
@@ -7,10 +7,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
-import project.group1.commutemate.RewardService;
-import project.group1.commutemate.RewardSummary;
 import project.group1.commutemate.model.Profile;
+import project.group1.commutemate.model.RewardSummary;
 import project.group1.commutemate.model.Role;
+import project.group1.commutemate.repository.UserRepository;
 
 /**
  * Resolves the signed-in member (if any) from the security context,

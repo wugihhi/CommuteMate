@@ -1,4 +1,4 @@
-package project.group1.commutemate.User;
+package project.group1.commutemate.model;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

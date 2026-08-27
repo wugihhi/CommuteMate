@@ -1,4 +1,4 @@
-package project.group1.commutemate.User;
+package project.group1.commutemate.service;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -15,6 +15,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import project.group1.commutemate.model.User;
+import project.group1.commutemate.repository.UserRepository;
+import project.group1.commutemate.service.DemoAccountSeeder;
 
 @ExtendWith(MockitoExtension.class)
 class DemoAccountSeederTest {

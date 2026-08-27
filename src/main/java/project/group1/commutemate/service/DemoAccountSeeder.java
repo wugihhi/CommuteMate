@@ -1,4 +1,4 @@
-package project.group1.commutemate.User;
+package project.group1.commutemate.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
@@ -6,6 +6,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import project.group1.commutemate.model.Role;
+import project.group1.commutemate.model.User;
+import project.group1.commutemate.repository.UserRepository;
 
 /**
  * Creates the demo accounts the course staff use to grade iteration 1

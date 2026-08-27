@@ -6,9 +6,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
-import project.group1.commutemate.User.CurrentUserService;
 import project.group1.commutemate.model.Profile;
 import project.group1.commutemate.model.Role;
+import project.group1.commutemate.service.CurrentUserService;
 
 /**
  * Public landing page for CommuteMate. Logged-in members are sent to

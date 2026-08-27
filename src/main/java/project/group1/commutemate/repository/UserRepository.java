@@ -1,6 +1,8 @@
-package project.group1.commutemate.User;
+package project.group1.commutemate.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import project.group1.commutemate.model.User;
 
 import java.util.Optional;
 

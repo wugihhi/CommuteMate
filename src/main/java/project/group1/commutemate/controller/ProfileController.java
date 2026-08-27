@@ -10,14 +10,14 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import project.group1.commutemate.User.CurrentUserService;
-import project.group1.commutemate.User.ProfileUpdateService;
-import project.group1.commutemate.User.UpdateNameRequest;
-import project.group1.commutemate.User.UpdatePasswordRequest;
-import project.group1.commutemate.User.User;
-import project.group1.commutemate.User.UserRepository;
 import project.group1.commutemate.model.Profile;
+import project.group1.commutemate.model.UpdateNameRequest;
+import project.group1.commutemate.model.UpdatePasswordRequest;
+import project.group1.commutemate.model.User;
+import project.group1.commutemate.repository.UserRepository;
+import project.group1.commutemate.service.CurrentUserService;
 import project.group1.commutemate.service.NotificationService;
+import project.group1.commutemate.service.ProfileUpdateService;
 
 @Controller
 public class ProfileController extends AuthenticatedController {

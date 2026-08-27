@@ -24,13 +24,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import project.group1.commutemate.User.CurrentUserService;
-import project.group1.commutemate.User.ProfileUpdateService;
-import project.group1.commutemate.User.User;
-import project.group1.commutemate.User.UserRepository;
 import project.group1.commutemate.model.Profile;
 import project.group1.commutemate.model.Role;
+import project.group1.commutemate.model.User;
+import project.group1.commutemate.repository.UserRepository;
+import project.group1.commutemate.service.CurrentUserService;
 import project.group1.commutemate.service.NotificationService;
+import project.group1.commutemate.service.ProfileUpdateService;
 
 @WebMvcTest(controllers = ProfileController.class)
 @AutoConfigureMockMvc(addFilters = false)
