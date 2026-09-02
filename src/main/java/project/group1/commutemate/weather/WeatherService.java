@@ -27,8 +27,8 @@ public class WeatherService {
     /**
      * Takes the Spring-managed builder rather than {@code RestClient.create()} so the
      * connect/read timeouts in application.properties apply: without them a slow
-     * (rather than dead) Open-Meteo never throws, and the dashboard request thread
-     * hangs instead of the page rendering without the weather card.
+     * (rather than dead) Open-Meteo never throws and the async dashboard data request
+     * would otherwise remain open indefinitely.
      */
     public WeatherService(RestClient.Builder restClientBuilder) {
         this.restClient = restClientBuilder.build();

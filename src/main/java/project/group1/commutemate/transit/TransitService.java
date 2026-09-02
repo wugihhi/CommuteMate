@@ -14,10 +14,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -73,22 +77,25 @@ public class TransitService {
     private final RouteCatalog routeCatalog;
     private final Clock clock;
     private final String apiKey;
+    private final Executor externalApiExecutor;
 
     /**
      * Takes the Spring-managed builder rather than {@code RestClient.create()} so the
      * connect/read timeouts in application.properties apply: without them a slow (rather
-     * than dead) TransLink never throws, and the dashboard request thread hangs instead of
-     * falling through to the "temporarily unavailable" card.
+     * than dead) TransLink never throws and the async dashboard data request would otherwise
+     * remain open indefinitely.
      */
     public TransitService(
             RestClient.Builder restClientBuilder,
             RouteCatalog routeCatalog,
             Clock clock,
-            @Value("${translink.api.key}") String apiKey) {
+            @Value("${translink.api.key}") String apiKey,
+            @Qualifier("externalApiExecutor") Executor externalApiExecutor) {
         this.restClient = restClientBuilder.build();
         this.routeCatalog = routeCatalog;
         this.clock = clock;
         this.apiKey = apiKey;
+        this.externalApiExecutor = externalApiExecutor;
     }
 
     /** What one pass over the trip updates feed tells us about our stops. */
@@ -101,14 +108,23 @@ public class TransitService {
      * "available" flag is false, so the view can show an error for that section
      * while the rest of the page keeps working.
      */
+    @Cacheable(cacheNames = "transit",
+            unless = "#result == null || (!#result.apiAvailable() && !#result.alertsAvailable())")
     public TransitInfo getTransitInfo() {
-        Departures departures = fetchDepartures();       // null signals the API is unreachable
+        // These are two independent network feeds. Start both before waiting for either one:
+        // the response time is now roughly max(feed A, feed B), not feed A + feed B.
+        CompletableFuture<byte[]> departuresFeed = CompletableFuture.supplyAsync(
+                () -> fetchFeed(TRIP_UPDATES_URL, "trip updates"), externalApiExecutor);
+        CompletableFuture<byte[]> alertsFeed = CompletableFuture.supplyAsync(
+                () -> fetchFeed(ALERTS_URL, "alerts"), externalApiExecutor);
+
+        Departures departures = parseDeparturesFeed(departuresFeed.join());
         boolean apiAvailable = (departures != null);
 
         // Which routes actually serve our campuses decides which alerts matter. When the
         // departures feed is down we cannot tell, so alerts fall back to stop-level matches.
         Set<String> ourRoutes = apiAvailable ? departures.routeIds() : Set.of();
-        List<ServiceAlert> alerts = fetchAlerts(ourRoutes);   // null signals the feed is unreachable
+        List<ServiceAlert> alerts = parseAlertsFeed(alertsFeed.join(), ourRoutes);
         boolean alertsAvailable = (alerts != null);
 
         return new TransitInfo(
@@ -118,29 +134,34 @@ public class TransitService {
                 alertsAvailable ? alerts : List.of());
     }
 
-    /**
-     * Upcoming departures grouped by campus, or null when the feed call itself fails.
-     * No departures is a real answer: GTFS-realtime only reports trips that are
-     * actually running, so outside service hours there is genuinely nothing due.
-     */
-    private Departures fetchDepartures() {
+    /** Fetches one protobuf feed. Failures are isolated to this feed. */
+    private byte[] fetchFeed(String url, String name) {
         try {
             byte[] feed = restClient.get()
-                    .uri(TRIP_UPDATES_URL, apiKey)
+                    .uri(url, apiKey)
                     .retrieve()
                     .body(byte[].class);
             if (feed == null) {
-                log.warn("TransLink trip updates feed returned an empty body");
-                return null;
+                log.warn("TransLink {} feed returned an empty body", name);
             }
+            return feed;
+        } catch (Exception e) {
+            log.warn("TransLink {} call failed: {}", name, e.toString());
+            return null;
+        }
+    }
 
+    /** Parses the already-fetched trip update feed, or null when it was unusable. */
+    private Departures parseDeparturesFeed(byte[] feed) {
+        if (feed == null) {
+            return null;
+        }
+        try {
             return parseDepartures(FeedMessage.parseFrom(feed), clock.instant(),
                     clock.getZone(), routeCatalog);
         } catch (Exception e) {
-            // Riders only ever see "unavailable", so log the cause: a bad key or a hit rate limit
-            // is indistinguishable from a TransLink outage otherwise.
-            log.warn("TransLink trip updates call failed: {}", e.toString());
-            return null;   // network error / auth / rate limit / 5xx -> API unavailable
+            log.warn("TransLink trip updates feed could not be parsed: {}", e.toString());
+            return null;
         }
     }
 
@@ -224,26 +245,16 @@ public class TransitService {
         return new BusArrival(route.number(), route.name(), (int) minutes, clockTime);
     }
 
-    /**
-     * Service alerts that affect the stops or routes we just listed, or null when the
-     * feed call itself fails, so the dashboard can tell "nothing wrong right now" apart
-     * from "we could not check". Network-wide alerts are always kept.
-     */
-    private List<ServiceAlert> fetchAlerts(Set<String> ourRoutes) {
+    /** Parses the already-fetched alerts feed, or null when it was unusable. */
+    private List<ServiceAlert> parseAlertsFeed(byte[] feed, Set<String> ourRoutes) {
+        if (feed == null) {
+            return null;
+        }
         try {
-            byte[] feed = restClient.get()
-                    .uri(ALERTS_URL, apiKey)
-                    .retrieve()
-                    .body(byte[].class);
-            if (feed == null) {
-                log.warn("TransLink alerts feed returned an empty body");
-                return null;   // empty body -> we never got a usable feed
-            }
-
             return parseAlerts(FeedMessage.parseFrom(feed), TransitStops.ALL_STOP_IDS, ourRoutes);
         } catch (Exception e) {
-            log.warn("TransLink alerts feed call failed: {}", e.toString());
-            return null;   // network error / 5xx / unparseable protobuf -> feed unavailable
+            log.warn("TransLink alerts feed could not be parsed: {}", e.toString());
+            return null;
         }
     }
 

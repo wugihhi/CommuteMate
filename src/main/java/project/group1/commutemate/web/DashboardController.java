@@ -21,8 +21,6 @@ import project.group1.commutemate.notification.NotificationService;
 import project.group1.commutemate.chat.RideChatService;
 import project.group1.commutemate.riderequest.RideCoordinationService;
 import project.group1.commutemate.ride.RideService;
-import project.group1.commutemate.transit.TransitService;
-import project.group1.commutemate.weather.WeatherService;
 
 /** Rider and driver dashboards. */
 @Controller
@@ -35,24 +33,18 @@ public class DashboardController extends AuthenticatedController {
     private final RideCoordinationService coordinationService;
     private final RideChatService chatService;
     private final Clock clock;
-    private final TransitService transitService;
-    private final WeatherService weatherService;
 
     public DashboardController(RideService rideService,
                                RideCoordinationService coordinationService,
                                RideChatService chatService,
                                CurrentUserService currentUserService,
                                NotificationService notificationService,
-                               Clock clock,
-                               TransitService transitService,
-                               WeatherService weatherService) {
+                               Clock clock) {
         super(currentUserService, notificationService);
         this.rideService = rideService;
         this.coordinationService = coordinationService;
         this.chatService = chatService;
         this.clock = clock;
-        this.transitService = transitService;
-        this.weatherService = weatherService;
     }
 
     // rider
@@ -114,8 +106,6 @@ public class DashboardController extends AuthenticatedController {
                 chatService.findUnreadRideIds(profile, chatRideIdsForRider(requests)));
         model.addAttribute("availableRideCount",
                 upcoming.stream().filter(ride -> !ride.isFull()).count());
-        model.addAttribute("transit", transitService.getTransitInfo());
-        model.addAttribute("weather", weatherService.getCurrentWeather().orElse(null));
         return "dashboard-rider";
     }
 
@@ -147,8 +137,6 @@ public class DashboardController extends AuthenticatedController {
         model.addAttribute("confirmedRiderCount", requests.stream()
                 .filter(request -> request.getStatus() == RequestStatus.CONFIRMED)
                 .count());
-        model.addAttribute("transit", transitService.getTransitInfo());
-        model.addAttribute("weather", weatherService.getCurrentWeather().orElse(null));
         return "dashboard-driver";
     }
 
