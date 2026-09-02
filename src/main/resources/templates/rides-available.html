@@ -119,7 +119,7 @@
           <div class="flex items-center gap-3">
             <div class="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-primary text-primary-foreground text-sm font-semibold">
               <span th:text="${r.driverInitials}">PS</span>
-              <img th:src="@{/rides/{id}/driver-avatar(id=${r.id})}" alt="" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
+              <img th:if="${driverAvatarRideIds != null and driverAvatarRideIds.contains(r.id)}" th:src="@{/rides/{id}/driver-avatar(id=${r.id})}" alt="" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
             </div>
             <div>
               <p class="font-semibold" th:text="${r.driver}">Priya S.</p>

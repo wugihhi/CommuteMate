@@ -12,6 +12,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 import project.group1.commutemate.ride.LocationCoordinates;
+import project.group1.commutemate.account.AvatarPresenceService;
 import project.group1.commutemate.account.Profile;
 import project.group1.commutemate.riderequest.RequestStatus;
 import project.group1.commutemate.ride.Ride;
@@ -32,11 +33,13 @@ public class DashboardController extends AuthenticatedController {
     private final RideService rideService;
     private final RideCoordinationService coordinationService;
     private final RideChatService chatService;
+    private final AvatarPresenceService avatarPresenceService;
     private final Clock clock;
 
     public DashboardController(RideService rideService,
                                RideCoordinationService coordinationService,
                                RideChatService chatService,
+                               AvatarPresenceService avatarPresenceService,
                                CurrentUserService currentUserService,
                                NotificationService notificationService,
                                Clock clock) {
@@ -44,6 +47,7 @@ public class DashboardController extends AuthenticatedController {
         this.rideService = rideService;
         this.coordinationService = coordinationService;
         this.chatService = chatService;
+        this.avatarPresenceService = avatarPresenceService;
         this.clock = clock;
     }
 
@@ -99,6 +103,8 @@ public class DashboardController extends AuthenticatedController {
         model.addAttribute("nextRide", nextConfirmedRide);
         model.addAttribute("riderRequests", requests);
         model.addAttribute("suggested", suggested);
+        model.addAttribute("driverAvatarRideIds",
+                avatarPresenceService.rideIdsWithDriverAvatars(upcoming));
         model.addAttribute("ridesThisMonth", ridesThisMonth);
         model.addAttribute("amountSaved", amountSaved);
         model.addAttribute("co2KgAvoided", Math.round(co2KgAvoided));
@@ -129,6 +135,8 @@ public class DashboardController extends AuthenticatedController {
         model.addAttribute("now", now);
         model.addAttribute("myRides", myRides);
         model.addAttribute("driverRequests", requests);
+        model.addAttribute("riderAvatarRequestIds",
+                avatarPresenceService.requestIdsWithRiderAvatars(requests));
         model.addAttribute("unreadChatRideIds",
                 chatService.findUnreadRideIds(profile, chatRideIdsForDriver(myRides, requests)));
         model.addAttribute("upcomingRideCount", myRides.size());

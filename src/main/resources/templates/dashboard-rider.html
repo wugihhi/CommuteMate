@@ -128,7 +128,7 @@
               <div class="flex items-center gap-3">
                 <div class="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-primary text-primary-foreground text-sm font-semibold">
                   <span th:text="${r.driverInitials}">PS</span>
-                  <img th:src="@{/rides/{id}/driver-avatar(id=${r.id})}" alt="" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
+                  <img th:if="${driverAvatarRideIds != null and driverAvatarRideIds.contains(r.id)}" th:src="@{/rides/{id}/driver-avatar(id=${r.id})}" alt="" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
                 </div>
                 <div>
                   <p class="text-lg font-semibold" th:text="${r.driver}">Priya S.</p>
@@ -179,7 +179,7 @@
                 <div class="flex min-w-0 flex-1 items-center gap-3">
                   <div class="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-sm font-semibold">
                     <span th:text="${r.driverInitials}">ML</span>
-                    <img th:src="@{/rides/{id}/driver-avatar(id=${r.id})}" alt="" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
+                    <img th:if="${driverAvatarRideIds != null and driverAvatarRideIds.contains(r.id)}" th:src="@{/rides/{id}/driver-avatar(id=${r.id})}" alt="" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
                   </div>
                   <div class="min-w-0">
                     <p class="truncate text-sm font-semibold" th:text="${r.driver} + ' · ' + ${#numbers.formatDecimal(r.rating, 1, 1)} + '★'">Marcus L. · 4.8★</p>

@@ -25,6 +25,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import project.group1.commutemate.account.AvatarPresenceService;
 import project.group1.commutemate.account.Profile;
 import project.group1.commutemate.account.Role;
 import project.group1.commutemate.account.CurrentUserService;
@@ -75,6 +76,9 @@ class RideAuthorizationControllerTest {
         request.setId(requestId);
         return request;
     }
+
+    @MockitoBean
+    private AvatarPresenceService avatarPresenceService;
 
     @BeforeEach
     void setUp() {

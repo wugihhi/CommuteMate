@@ -17,6 +17,7 @@ import project.group1.commutemate.chat.RideChatAccessException;
 import project.group1.commutemate.chat.RideChatNotFoundException;
 import project.group1.commutemate.chat.RideChatValidationException;
 import project.group1.commutemate.ride.RideOperationException;
+import project.group1.commutemate.account.AvatarPresenceService;
 import project.group1.commutemate.account.Profile;
 import project.group1.commutemate.chat.RideChatView;
 import project.group1.commutemate.chat.RideMessageView;
@@ -30,12 +31,15 @@ import project.group1.commutemate.web.AuthenticatedController;
 public class RideChatController extends AuthenticatedController {
 
     private final RideChatService chatService;
+    private final AvatarPresenceService avatarPresenceService;
 
     public RideChatController(RideChatService chatService,
+                              AvatarPresenceService avatarPresenceService,
                               CurrentUserService currentUserService,
                               NotificationService notificationService) {
         super(currentUserService, notificationService);
         this.chatService = chatService;
+        this.avatarPresenceService = avatarPresenceService;
     }
 
     @GetMapping("/rides/{rideId}/chat")
@@ -46,6 +50,8 @@ public class RideChatController extends AuthenticatedController {
         try {
             RideChatView chat = chatService.openChat(rideId, profile);
             model.addAttribute("chat", chat);
+            model.addAttribute("driverAvatarRideIds",
+                    avatarPresenceService.rideIdsWithDriverAvatars(List.of(chat.ride())));
             model.addAttribute("maxMessageLength", RideChatService.MAX_MESSAGE_LENGTH);
             return "ride-chat";
         } catch (RideOperationException ex) {

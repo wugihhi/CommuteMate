@@ -17,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import project.group1.commutemate.account.AvatarPresenceService;
 import project.group1.commutemate.account.Profile;
 import project.group1.commutemate.ride.RideLocations;
 import project.group1.commutemate.account.Role;
@@ -47,6 +48,9 @@ class RidesAvailableFiltersViewTest {
 
     @MockitoBean
     private NotificationService notificationService;
+
+    @MockitoBean
+    private AvatarPresenceService avatarPresenceService;
 
     @MockitoBean
     private Clock clock;

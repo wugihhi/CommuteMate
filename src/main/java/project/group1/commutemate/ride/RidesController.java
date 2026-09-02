@@ -19,6 +19,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import project.group1.commutemate.ride.RideOperationException;
 import project.group1.commutemate.ride.LocationCoordinates;
+import project.group1.commutemate.account.AvatarPresenceService;
 import project.group1.commutemate.account.Profile;
 import project.group1.commutemate.ride.Ride;
 import project.group1.commutemate.ride.RideLocations;
@@ -36,16 +37,19 @@ public class RidesController extends AuthenticatedController {
 
     private final RideService rideService;
     private final RideCoordinationService coordinationService;
+    private final AvatarPresenceService avatarPresenceService;
     private final Clock clock;
 
     public RidesController(RideService rideService,
                            RideCoordinationService coordinationService,
+                           AvatarPresenceService avatarPresenceService,
                            CurrentUserService currentUserService,
                            NotificationService notificationService,
                            Clock clock) {
         super(currentUserService, notificationService);
         this.rideService = rideService;
         this.coordinationService = coordinationService;
+        this.avatarPresenceService = avatarPresenceService;
         this.clock = clock;
     }
 
@@ -60,6 +64,8 @@ public class RidesController extends AuthenticatedController {
     List<Ride> rides = rideService.recommended(query, departure, destination, sort);
 
     model.addAttribute("rides", rides);
+    model.addAttribute("driverAvatarRideIds",
+            avatarPresenceService.rideIdsWithDriverAvatars(rides));
     model.addAttribute("query", query == null ? "" : query);
     model.addAttribute("departure", departure == null ? "" : departure);
     model.addAttribute("destination", destination == null ? "" : destination);
@@ -80,6 +86,8 @@ public class RidesController extends AuthenticatedController {
         try {
             Ride ride = rideService.findById(rideId);
             model.addAttribute("ride", ride);
+            model.addAttribute("driverAvatarRideIds",
+                    avatarPresenceService.rideIdsWithDriverAvatars(List.of(ride)));
             model.addAttribute("myRequest",
                     coordinationService.findRequestForRider(rideId, profile.getEmail()).orElse(null));
             model.addAttribute("owner", ride.getDriverEmail().equalsIgnoreCase(profile.getEmail()));

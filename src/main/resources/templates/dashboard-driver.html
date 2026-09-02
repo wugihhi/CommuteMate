@@ -85,7 +85,7 @@
             <div class="flex min-w-0 items-center gap-3">
               <div class="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-sm font-semibold">
                 <span th:text="${#strings.isEmpty(request.riderName) ? '?' : #strings.substring(request.riderName, 0, 1)}">R</span>
-                <img th:src="@{/ride-requests/{id}/rider-avatar(id=${request.id})}" alt="" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
+                <img th:if="${riderAvatarRequestIds != null and riderAvatarRequestIds.contains(request.id)}" th:src="@{/ride-requests/{id}/rider-avatar(id=${request.id})}" alt="" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
               </div>
               <div class="min-w-0">
                 <p class="truncate font-semibold" th:text="${request.riderName}">Demo Rider</p>

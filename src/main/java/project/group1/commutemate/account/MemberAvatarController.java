@@ -17,8 +17,9 @@ import project.group1.commutemate.riderequest.RideRequestRepository;
  * Read-only avatar endpoints for member identities already visible in a ride context.
  *
  * <p>The URLs deliberately use ride/request ids rather than exposing an email address in
- * image URLs. If a member has no uploaded avatar, a 404 lets the template keep its initials
- * fallback visible.</p>
+ * image URLs. Page controllers preflight avatar presence so templates do not emit image
+ * requests for members without photos; 404 remains the defensive response for stale/direct
+ * avatar URLs.</p>
  */
 @Controller
 public class MemberAvatarController {

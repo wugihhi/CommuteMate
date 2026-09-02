@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import project.group1.commutemate.account.AvatarPresenceService;
 import project.group1.commutemate.account.Profile;
 import project.group1.commutemate.ride.Ride;
 import project.group1.commutemate.account.Role;
@@ -54,6 +56,9 @@ class RidesAvailableListViewTest {
 
     @MockitoBean
     private NotificationService notificationService;
+
+    @MockitoBean
+    private AvatarPresenceService avatarPresenceService;
 
     @MockitoBean
     private Clock clock;
@@ -96,6 +101,32 @@ class RidesAvailableListViewTest {
                 .andExpect(model().attribute("rides", List.of()))
                 .andExpect(content().string(containsString("No rides are currently available.")))
                 .andExpect(content().string(not(containsString("display:none"))));
+    }
+
+    @Test
+    void missingDriverAvatarDoesNotEmitBrokenImageRequest() throws Exception {
+        Ride ride = ride();
+        when(rideService.recommended(any(), any(), any(), any()))
+                .thenReturn(List.of(ride));
+        when(avatarPresenceService.rideIdsWithDriverAvatars(List.of(ride)))
+                .thenReturn(Set.of());
+
+        mockMvc.perform(get("/rides/available"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/rides/10/driver-avatar"))));
+    }
+
+    @Test
+    void existingDriverAvatarEmitsImageRequest() throws Exception {
+        Ride ride = ride();
+        when(rideService.recommended(any(), any(), any(), any()))
+                .thenReturn(List.of(ride));
+        when(avatarPresenceService.rideIdsWithDriverAvatars(List.of(ride)))
+                .thenReturn(Set.of(10L));
+
+        mockMvc.perform(get("/rides/available"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/rides/10/driver-avatar")));
     }
 
     @Test

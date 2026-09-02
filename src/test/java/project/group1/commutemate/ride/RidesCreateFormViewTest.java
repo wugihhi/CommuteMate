@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import project.group1.commutemate.ride.RideOperationException;
 import project.group1.commutemate.ride.RideOperationException.ErrorCode;
+import project.group1.commutemate.account.AvatarPresenceService;
 import project.group1.commutemate.account.Profile;
 import project.group1.commutemate.ride.RideLocations;
 import project.group1.commutemate.account.Role;
@@ -66,6 +67,9 @@ class RidesCreateFormViewTest {
 
     @MockitoBean
     private project.group1.commutemate.notification.NotificationService notificationService;
+
+    @MockitoBean
+    private AvatarPresenceService avatarPresenceService;
 
     @BeforeEach
     void signInDriver() {

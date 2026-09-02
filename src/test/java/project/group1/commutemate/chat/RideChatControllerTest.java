@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import project.group1.commutemate.chat.RideChatAccessException;
 import project.group1.commutemate.chat.RideChatNotFoundException;
 import project.group1.commutemate.chat.RideChatValidationException;
+import project.group1.commutemate.account.AvatarPresenceService;
 import project.group1.commutemate.account.Profile;
 import project.group1.commutemate.ride.Ride;
 import project.group1.commutemate.chat.RideChatView;
@@ -54,6 +55,9 @@ class RideChatControllerTest {
 
     @MockitoBean
     private NotificationService notificationService;
+
+    @MockitoBean
+    private AvatarPresenceService avatarPresenceService;
 
     private Profile profile;
     private Ride ride;
