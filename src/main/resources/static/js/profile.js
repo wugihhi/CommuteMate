@@ -45,22 +45,36 @@ document.addEventListener("DOMContentLoaded", () => {
   const localPreview = document.querySelector("[data-avatar-local-preview]");
   const serverPreview = document.querySelector("[data-avatar-preview]");
   const fallback = document.querySelector("[data-avatar-fallback]");
+  let avatarPreviewUrl = null;
   if (avatarInput && avatarSubmit) {
     avatarInput.addEventListener("change", () => {
       const file = avatarInput.files && avatarInput.files[0];
       if (!file) {
         avatarSubmit.classList.add("hidden");
+        if (avatarPreviewUrl) {
+          URL.revokeObjectURL(avatarPreviewUrl);
+          avatarPreviewUrl = null;
+        }
         return;
       }
       avatarSubmit.classList.remove("hidden");
       if (localPreview) {
-        localPreview.src = URL.createObjectURL(file);
+        if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+        avatarPreviewUrl = URL.createObjectURL(file);
+        localPreview.src = avatarPreviewUrl;
         localPreview.classList.remove("hidden");
         if (serverPreview) serverPreview.classList.add("hidden");
         if (fallback) fallback.classList.add("hidden");
       }
     });
   }
+
+  window.addEventListener("pagehide", () => {
+    if (avatarPreviewUrl) {
+      URL.revokeObjectURL(avatarPreviewUrl);
+      avatarPreviewUrl = null;
+    }
+  });
 
   function setRule(name, passed) {
     const rule = document.querySelector(`[data-password-rule="${name}"]`);

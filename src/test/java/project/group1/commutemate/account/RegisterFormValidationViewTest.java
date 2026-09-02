@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -20,6 +21,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -59,6 +61,28 @@ class RegisterFormValidationViewTest {
         assertFalse(html.contains("name=\"role\""));
         assertFalse(html.contains("value=\"123\""), "passwords must never be re-rendered");
         verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void simultaneousDuplicateRegistrationReturnsFriendlyEmailErrorInsteadOf500() throws Exception {
+        User alreadyCreated = new User();
+        alreadyCreated.setEmail("alex@sfu.ca");
+        when(userRepository.findByEmailIgnoreCase("alex@sfu.ca"))
+                .thenReturn(Optional.empty(), Optional.of(alreadyCreated));
+        when(passwordEncoder.encode("Password123")).thenReturn("encoded");
+        doThrow(new DataIntegrityViolationException("duplicate email"))
+                .when(userRepository).save(any(User.class));
+
+        mockMvc.perform(post("/register")
+                        .param("fullName", "Alex Chen")
+                        .param("email", "alex@sfu.ca")
+                        .param("password", "Password123"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("auth"))
+                .andExpect(model().attribute("mode", "signup"))
+                .andExpect(model().attribute("fieldErrors",
+                        org.hamcrest.Matchers.hasEntry(
+                                "email", "An account with this email already exists")));
     }
 
     @Test

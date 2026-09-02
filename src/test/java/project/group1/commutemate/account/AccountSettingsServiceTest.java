@@ -189,6 +189,39 @@ class AccountSettingsServiceTest {
     }
 
     @Test
+    void deletingDriverKeepsCompletedHistoryButRemovesActiveRequestsFromRetainedRide() {
+        user.setRole(Role.DRIVER);
+        when(passwordEncoder.matches("secret", "encoded")).thenReturn(true);
+        when(messageRepository.findBySenderEmailIgnoreCase(EMAIL)).thenReturn(List.of());
+
+        Ride ride = new Ride(EMAIL, "Riley Rider", "RR", "Metrotown", "SFU Burnaby",
+                LocalDateTime.of(2026, 8, 1, 8, 0), 3, 2, 5, 29, 79,
+                "2022 Toyota Corolla", 5.0, null);
+        RideRequest completed = new RideRequest(ride, "done@sfu.ca", "Done Rider");
+        completed.setStatus(RequestStatus.COMPLETED);
+        RideRequest confirmed = new RideRequest(ride, "active@sfu.ca", "Active Rider");
+        confirmed.setStatus(RequestStatus.CONFIRMED);
+        RideRequest pending = new RideRequest(ride, "pending@sfu.ca", "Pending Rider");
+        ride.getRequests().add(completed);
+        ride.getRequests().add(confirmed);
+        ride.getRequests().add(pending);
+        when(rideRepository.findByDriverEmailIgnoreCase(EMAIL)).thenReturn(List.of(ride));
+
+        DeleteAccountRequest request = new DeleteAccountRequest();
+        request.setCurrentPassword("secret");
+        request.setConfirmation("DELETE");
+
+        service.deleteAccount(EMAIL, request);
+
+        assertEquals(List.of(completed), ride.getRequests());
+        assertEquals(1, ride.getSeatsTaken());
+        assertEquals("Deleted member", ride.getDriver());
+        verify(rideRepository).save(ride);
+        verify(rideRepository, never()).delete(ride);
+        verify(userRepository).delete(user);
+    }
+
+    @Test
     void validPngAvatarIsStored() {
         byte[] png = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01};
         MockMultipartFile file = new MockMultipartFile("avatar", "avatar.png", "image/png", png);

@@ -400,7 +400,7 @@
     resetExternalSlot(slot);
     fetchJsonWithTimeout("/api/dashboard/transit", 5500)
       .then(function (transit) {
-        if (!transit || transit.apiAvailable !== true) {
+        if (!transit || (transit.apiAvailable !== true && transit.alertsAvailable !== true)) {
           throw new Error("transit unavailable");
         }
         renderTransit(slot, transit);
@@ -417,7 +417,10 @@
     slot.setAttribute("aria-busy", "false");
 
     var campuses = Array.isArray(transit.campuses) ? transit.campuses : [];
-    if (campuses.length === 0) {
+    if (transit.apiAvailable !== true) {
+      slot.appendChild(createElement("p", "external-alerts-unavailable",
+        "Live bus arrivals are temporarily unavailable."));
+    } else if (campuses.length === 0) {
       slot.appendChild(createElement("p", "external-empty-state",
         "No buses are due at the campus stops right now."));
     } else {
@@ -436,7 +439,32 @@
         slot.appendChild(group);
       });
     }
+
+    renderTransitAlerts(slot, transit);
     slot.appendChild(createElement("p", "external-data-freshness", "Live data · updated recently"));
+  }
+
+  function renderTransitAlerts(slot, transit) {
+    if (transit.alertsAvailable !== true) {
+      slot.appendChild(createElement("p", "external-alerts-unavailable",
+        "Service alerts are temporarily unavailable."));
+      return;
+    }
+
+    var alerts = Array.isArray(transit.alerts) ? transit.alerts : [];
+    if (alerts.length === 0) return;
+
+    var section = createElement("div", "external-alerts");
+    section.appendChild(createElement("p", "external-alerts-title", "Service alerts"));
+    alerts.slice(0, 3).forEach(function (alert) {
+      var item = createElement("div", "external-alert-item");
+      item.appendChild(createElement("p", "external-alert-heading", alert.title || "Transit update"));
+      if (alert.description) {
+        item.appendChild(createElement("p", "external-alert-description", alert.description));
+      }
+      section.appendChild(item);
+    });
+    slot.appendChild(section);
   }
 
   function busRow(bus) {

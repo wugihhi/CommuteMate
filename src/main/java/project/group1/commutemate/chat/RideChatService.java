@@ -166,13 +166,19 @@ public class RideChatService {
             return;
         }
 
+        // A row-level lock on a missing read-state cannot prevent two tabs from
+        // both inserting it. Lock the existing parent ride first, then check/create.
+        // This serializes read-state creation for a ride without relying on catching
+        // a unique-constraint failure in an already rollback-only transaction.
+        Ride lockedRide = rideRepository.findByIdForUpdate(ride.getId())
+                .orElseThrow(() -> new RideChatNotFoundException("Ride not found."));
         String readerEmail = normalizeEmail(member.getEmail());
         RideChatReadState readState = readStateRepository
-                .findByRide_IdAndReaderEmailIgnoreCase(ride.getId(), readerEmail)
+                .findByRide_IdAndReaderEmailIgnoreCase(lockedRide.getId(), readerEmail)
                 .orElseGet(() -> {
                     RideChatReadState created =
-                            new RideChatReadState(ride, readerEmail, 0L);
-                    ride.addChatReadState(created);
+                            new RideChatReadState(lockedRide, readerEmail, 0L);
+                    lockedRide.addChatReadState(created);
                     return created;
                 });
         readState.markReadThrough(newestMessageId);

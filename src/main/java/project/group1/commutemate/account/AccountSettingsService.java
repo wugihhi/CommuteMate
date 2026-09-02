@@ -205,15 +205,31 @@ public class AccountSettingsService {
         for (Ride ride : rideRepository.findByDriverEmailIgnoreCase(email)) {
             boolean completed = ride.getRequests().stream()
                     .anyMatch(request -> request.getStatus() == RequestStatus.COMPLETED);
-            if (completed) {
-                ride.setDriverEmail(tombstone);
-                ride.setDriver("Deleted member");
-                ride.setDriverInitials("DM");
-                ride.setCar("Vehicle unavailable");
-                rideRepository.save(ride);
-            } else {
+            if (!completed) {
                 rideRepository.delete(ride);
+                continue;
             }
+
+            // Keep only immutable completed history. Any pending/confirmed/boarding
+            // request would otherwise leave a live trip pointing at a deleted driver.
+            // Removing from the managed collection uses Ride's orphanRemoval=true.
+            for (RideRequest request : List.copyOf(ride.getRequests())) {
+                if (request.getStatus() == RequestStatus.COMPLETED) {
+                    continue;
+                }
+                if ((request.getStatus() == RequestStatus.CONFIRMED
+                        || request.getStatus() == RequestStatus.BOARDING_CONFIRMED)
+                        && ride.getSeatsTaken() > 0) {
+                    ride.releaseSeat();
+                }
+                ride.getRequests().remove(request);
+            }
+
+            ride.setDriverEmail(tombstone);
+            ride.setDriver("Deleted member");
+            ride.setDriverInitials("DM");
+            ride.setCar("Vehicle unavailable");
+            rideRepository.save(ride);
         }
     }
 

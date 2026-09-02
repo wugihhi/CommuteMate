@@ -2,6 +2,8 @@ package project.group1.commutemate.web;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -26,6 +28,7 @@ import project.group1.commutemate.account.Profile;
 import project.group1.commutemate.account.Role;
 import project.group1.commutemate.transit.BusArrival;
 import project.group1.commutemate.transit.CampusDepartures;
+import project.group1.commutemate.transit.ServiceAlert;
 import project.group1.commutemate.transit.TransitInfo;
 import project.group1.commutemate.transit.TransitService;
 import project.group1.commutemate.weather.Weather;
@@ -64,6 +67,7 @@ class DashboardTransitViewTest {
                 .andExpect(content().string(containsString("Loading live transit information")));
 
         verifyNoInteractions(transitService, weatherService);
+        verify(currentUserService, times(1)).currentProfile();
     }
 
     @Test
@@ -73,7 +77,7 @@ class DashboardTransitViewTest {
                 List.of(new CampusDepartures("SFU Burnaby",
                         List.of(new BusArrival("145", "Production Way", 7, "9:07pm")))),
                 true,
-                List.of()));
+                List.of(new ServiceAlert("145 detour", "Use Bay 3 until 10 PM."))));
 
         mockMvc.perform(get("/api/dashboard/transit")
                         .with(user("rider@sfu.ca").roles("RIDER")))
@@ -81,7 +85,9 @@ class DashboardTransitViewTest {
                 .andExpect(jsonPath("$.apiAvailable").value(true))
                 .andExpect(jsonPath("$.campuses[0].campus").value("SFU Burnaby"))
                 .andExpect(jsonPath("$.campuses[0].arrivals[0].routeNo").value("145"))
-                .andExpect(jsonPath("$.campuses[0].arrivals[0].minutesUntil").value(7));
+                .andExpect(jsonPath("$.campuses[0].arrivals[0].minutesUntil").value(7))
+                .andExpect(jsonPath("$.alertsAvailable").value(true))
+                .andExpect(jsonPath("$.alerts[0].title").value("145 detour"));
     }
 
     @Test

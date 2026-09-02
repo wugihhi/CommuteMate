@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import jakarta.validation.Valid;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -39,14 +40,7 @@ public class RegisterController {
         }
 
         if (bindingResult.hasErrors()) {
-            // Re-render the shared auth page in sign-up mode with the first problem shown
-            model.addAttribute("authenticated", false);
-            model.addAttribute("mode", "signup");
-            model.addAttribute("error", bindingResult.getAllErrors().get(0).getDefaultMessage());
-            model.addAttribute("fullName", registerRequest.getFullName());
-            model.addAttribute("email", registerRequest.getEmail());
-            model.addAttribute("fieldErrors", fieldErrors(bindingResult));
-            return "auth";
+            return renderSignupWithErrors(registerRequest, bindingResult, model);
         }
 
         User user = new User();
@@ -57,9 +51,35 @@ public class RegisterController {
         // profile upgrade so registration stays simple and reversible in UX.
         user.setRole(Role.RIDER);
 
-        userRepository.save(user);
+        try {
+            userRepository.save(user);
+        } catch (DataIntegrityViolationException ex) {
+            // The pre-check above is UX only. The database unique constraint is
+            // the real concurrency guard, so translate a simultaneous duplicate
+            // registration into the same friendly field error instead of a 500.
+            if (userRepository.findByEmailIgnoreCase(email).isPresent()) {
+                bindingResult.rejectValue(
+                        "email", "duplicate", "An account with this email already exists");
+            } else {
+                bindingResult.reject(
+                        "registration", "We couldn't create your account. Please try again.");
+            }
+            return renderSignupWithErrors(registerRequest, bindingResult, model);
+        }
 
         return "redirect:/auth?mode=login&registered";
+    }
+
+    private String renderSignupWithErrors(RegisterRequest registerRequest,
+                                          BindingResult bindingResult,
+                                          Model model) {
+        model.addAttribute("authenticated", false);
+        model.addAttribute("mode", "signup");
+        model.addAttribute("error", bindingResult.getAllErrors().get(0).getDefaultMessage());
+        model.addAttribute("fullName", registerRequest.getFullName());
+        model.addAttribute("email", registerRequest.getEmail());
+        model.addAttribute("fieldErrors", fieldErrors(bindingResult));
+        return "auth";
     }
 
     private Map<String, String> fieldErrors(BindingResult bindingResult) {

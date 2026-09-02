@@ -51,6 +51,11 @@ public interface RideRequestRepository extends JpaRepository<RideRequest, Long> 
     @Query("select request from RideRequest request where request.id = :id")
     Optional<RideRequest> findByIdWithRide(@Param("id") Long id);
 
+    // Reads only the immutable parent id so service methods can always lock
+    // ride -> request in the same order and avoid cyclic DB waits.
+    @Query("select request.ride.id from RideRequest request where request.id = :id")
+    Optional<Long> findRideIdById(@Param("id") Long id);
+
     // Finds a ride request by its id and locks it
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select request from RideRequest request join fetch request.ride where request.id = :id")

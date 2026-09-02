@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -78,6 +81,7 @@ class RideChatServiceTest {
                 LocalDateTime.now(CLOCK).plusDays(1), 3, 1, 4, 20, 80,
                 "Test car", 5.0, null);
         ride.setId(10L);
+        lenient().when(rideRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(ride));
         driver = new Profile("driver@sfu.ca", "Demo Driver", Role.DRIVER, 0, 0);
         rider = new Profile("rider@sfu.ca", "Demo Rider", Role.RIDER, 0, 0);
     }
@@ -387,6 +391,11 @@ class RideChatServiceTest {
                 10L, "driver@sfu.ca")).thenReturn(Optional.empty());
 
         service.openChat(10L, driver);
+
+        InOrder order = inOrder(rideRepository, readStateRepository);
+        order.verify(rideRepository).findByIdForUpdate(10L);
+        order.verify(readStateRepository)
+                .findByRide_IdAndReaderEmailIgnoreCase(10L, "driver@sfu.ca");
 
         ArgumentCaptor<RideChatReadState> state =
                 ArgumentCaptor.forClass(RideChatReadState.class);

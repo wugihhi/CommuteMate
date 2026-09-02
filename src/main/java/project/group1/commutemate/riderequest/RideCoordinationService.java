@@ -74,8 +74,9 @@ public class RideCoordinationService {
     @Transactional
     public RideRequest confirmRequest(Long requestId, Profile driver) {
         requireDriverCapability(driver);
-        RideRequest request = lockedRequest(requestId);
-        Ride ride = lockedRide(request.getRide().getId());
+        LockedRequest locked = lockedRideThenRequest(requestId);
+        Ride ride = locked.ride();
+        RideRequest request = locked.request();
 
         requireRideOwner(ride, driver, "manage this request");
         requireUpcomingRide(ride);
@@ -94,8 +95,9 @@ public class RideCoordinationService {
     @Transactional
     public RideRequest rejectRequest(Long requestId, Profile driver) {
         requireDriverCapability(driver);
-        RideRequest request = lockedRequest(requestId);
-        Ride ride = lockedRide(request.getRide().getId());
+        LockedRequest locked = lockedRideThenRequest(requestId);
+        Ride ride = locked.ride();
+        RideRequest request = locked.request();
 
         requireRideOwner(ride, driver, "manage this request");
         requireUpcomingRide(ride);
@@ -109,7 +111,9 @@ public class RideCoordinationService {
     public RideRequest cancelRequest(Long requestId, Profile rider) {
         requireRiderCapability(rider, "Your account cannot cancel rider requests.");
 
-        RideRequest request = lockedRequest(requestId);
+        LockedRequest locked = lockedRideThenRequest(requestId);
+        Ride ride = locked.ride();
+        RideRequest request = locked.request();
         if (!request.getRiderEmail().equalsIgnoreCase(rider.getEmail())) {
             throw new RideOperationException("You can only cancel your own request.");
         }
@@ -118,7 +122,6 @@ public class RideCoordinationService {
             throw new RideOperationException("Only pending or confirmed requests can be cancelled.");
         }
 
-        Ride ride = lockedRide(request.getRide().getId());
         requireUpcomingRide(ride);
 
         if (request.getStatus() == RequestStatus.CONFIRMED) {
@@ -152,8 +155,9 @@ public class RideCoordinationService {
     @Transactional
     public RideRequest confirmBoarding(Long requestId, Profile rider) {
         requireRiderCapability(rider);
-        RideRequest request = lockedRequest(requestId);
-        Ride ride = request.getRide();
+        LockedRequest locked = lockedRideThenRequest(requestId);
+        Ride ride = locked.ride();
+        RideRequest request = locked.request();
 
         if (!request.getRiderEmail().equalsIgnoreCase(rider.getEmail())) {
             throw new RideOperationException("Only the rider on this request can confirm boarding.");
@@ -263,6 +267,22 @@ public class RideCoordinationService {
             return Optional.empty();
         }
         return requestRepository.findByRideIdAndRiderEmailIgnoreCase(rideId, riderEmail);
+    }
+
+    // Every operation that needs both rows acquires them in the same order.
+    // The first lookup does not lock anything; ride_id is immutable for a request.
+    private LockedRequest lockedRideThenRequest(Long requestId) {
+        Long rideId = requestRepository.findRideIdById(requestId)
+                .orElseThrow(() -> new RideOperationException("Ride request not found."));
+        Ride ride = lockedRide(rideId);
+        RideRequest request = lockedRequest(requestId);
+        if (request.getRide() == null || !rideId.equals(request.getRide().getId())) {
+            throw new RideOperationException("Ride request changed while it was being processed.");
+        }
+        return new LockedRequest(ride, request);
+    }
+
+    private record LockedRequest(Ride ride, RideRequest request) {
     }
 
     // Locks a ride for update and returns it

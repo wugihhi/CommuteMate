@@ -1678,6 +1678,12 @@
 .external-weather-label{color:var(--muted-foreground)}
 .external-weather-value{font-weight:500;color:var(--foreground);text-align:right}
 .external-data-freshness{margin-top:.65rem;font-size:.68rem;line-height:1rem;color:var(--muted-foreground)}
+.external-alerts{margin-top:.85rem;border-top:1px solid var(--border);padding-top:.75rem}
+.external-alerts-title{font-size:.75rem;line-height:1rem;font-weight:600;color:var(--foreground)}
+.external-alert-item{margin-top:.45rem;border-radius:.65rem;background:color-mix(in oklab,var(--muted) 55%,transparent);padding:.55rem .65rem}
+.external-alert-heading{font-size:.75rem;line-height:1rem;font-weight:600;color:var(--foreground)}
+.external-alert-description{margin-top:.15rem;font-size:.72rem;line-height:1rem;color:var(--muted-foreground)}
+.external-alerts-unavailable{margin-top:.75rem;border-top:1px solid var(--border);padding-top:.65rem;font-size:.72rem;line-height:1rem;color:var(--muted-foreground)}
 .external-campus+.external-campus{margin-top:.8rem}
 .external-campus-title{font-size:.75rem;line-height:1rem;font-weight:500;color:var(--muted-foreground)}
 .external-campus-empty,.external-empty-state{margin-top:.3rem;font-size:.75rem;line-height:1rem;color:var(--muted-foreground)}

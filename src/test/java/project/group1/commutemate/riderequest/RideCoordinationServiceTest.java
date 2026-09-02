@@ -3,6 +3,9 @@ package project.group1.commutemate.riderequest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -17,6 +20,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -54,6 +58,8 @@ class RideCoordinationServiceTest {
                 "Test car", 5.0, null);
         ride.setId(10L);
         rider = new Profile("rider@sfu.ca", "Demo Rider", Role.RIDER, 0, 0);
+        lenient().when(requestRepository.findRideIdById(anyLong())).thenReturn(Optional.of(10L));
+        lenient().when(rideRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(ride));
     }
 
     @Test
@@ -173,6 +179,21 @@ class RideCoordinationServiceTest {
         assertEquals(RequestStatus.CONFIRMED, confirmed.getStatus());
         assertEquals(1, ride.getSeatsTaken());
         verify(rideRepository).save(ride);
+    }
+
+    @Test
+    void requestMutationsLockRideBeforeRequestToAvoidDeadlocks() {
+        RideRequest request = request(20L);
+        when(requestRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(request));
+        when(requestRepository.save(request)).thenReturn(request);
+        when(rideRepository.save(ride)).thenReturn(ride);
+
+        service.confirmRequest(20L, driver("driver@sfu.ca"));
+
+        InOrder order = inOrder(requestRepository, rideRepository);
+        order.verify(requestRepository).findRideIdById(20L);
+        order.verify(rideRepository).findByIdForUpdate(10L);
+        order.verify(requestRepository).findByIdForUpdate(20L);
     }
 
     @Test

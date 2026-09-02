@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -12,6 +13,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -35,7 +37,7 @@ class NotificationServiceTest {
     void notify_savesWithLowercasedEmail() {
         service.notify("Rider@SFU.ca", "Test message", 5L);
 
-        verify(notificationRepository).save(any(Notification.class));
+        verify(notificationRepository).saveAndFlush(any(Notification.class));
     }
 
     @Test
@@ -43,7 +45,17 @@ class NotificationServiceTest {
         service.notify("", "Test message", 5L);
         service.notify(null, "Test message", 5L);
 
-        verify(notificationRepository, times(0)).save(any());
+        verify(notificationRepository, times(0)).saveAndFlush(any());
+    }
+
+    @Test
+    void notify_doesNotPropagateDatabaseFailureAfterCoreActionSucceeded() {
+        doThrow(new DataIntegrityViolationException("notification write failed"))
+                .when(notificationRepository).saveAndFlush(any(Notification.class));
+
+        service.notify("rider@sfu.ca", "Test message", 5L);
+
+        verify(notificationRepository).saveAndFlush(any(Notification.class));
     }
 
     @Test

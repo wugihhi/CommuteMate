@@ -3,13 +3,12 @@ package project.group1.commutemate.notification;
 import java.util.List;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import project.group1.commutemate.notification.Notification;
-import project.group1.commutemate.notification.NotificationRepository;
-import project.group1.commutemate.riderequest.RideCoordinationService;
-import project.group1.commutemate.riderequest.RideRequestController;
 
 /**
  * Creates and reads in-app notifications. Deliberately separate
@@ -22,19 +21,27 @@ import project.group1.commutemate.riderequest.RideRequestController;
 @Service
 public class NotificationService {
 
+    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+
     private final NotificationRepository notificationRepository;
 
     public NotificationService(NotificationRepository notificationRepository) {
         this.notificationRepository = notificationRepository;
     }
 
-    @Transactional
     public void notify(String recipientEmail, String message, Long relatedRideId) {
         if (recipientEmail == null || recipientEmail.isBlank()) {
             return; // nothing to notify — fail quietly, this is a side effect, not core logic
         }
-        notificationRepository.save(
-                new Notification(recipientEmail.trim().toLowerCase(), message, relatedRideId));
+        try {
+            // Repository transaction is intentionally the boundary here. saveAndFlush
+            // makes any DB failure happen inside this try/catch instead of later during
+            // transaction commit after a successful ride action has already completed.
+            notificationRepository.saveAndFlush(
+                    new Notification(recipientEmail.trim().toLowerCase(), message, relatedRideId));
+        } catch (DataAccessException ex) {
+            log.warn("Could not persist in-app notification for ride {}", relatedRideId, ex);
+        }
     }
 
     public List<Notification> findForUser(String email) {
