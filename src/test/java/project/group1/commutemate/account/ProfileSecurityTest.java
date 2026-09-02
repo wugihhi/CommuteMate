@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
@@ -18,7 +17,6 @@ import project.group1.commutemate.account.UserRepository;
 import project.group1.commutemate.account.CurrentUserService;
 import project.group1.commutemate.account.CustomUserDetailsService;
 import project.group1.commutemate.notification.NotificationService;
-import project.group1.commutemate.account.ProfileUpdateService;
 
 /**
  * Unlike ProfileControllerTest, this suite leaves Spring Security's filter
@@ -41,7 +39,7 @@ class ProfileSecurityTest {
     private UserRepository userRepository;
 
     @MockitoBean
-    private PasswordEncoder passwordEncoder;
+    private UserAvatarRepository avatarRepository;
 
     @MockitoBean
     private CurrentUserService currentUserService;
@@ -50,7 +48,10 @@ class ProfileSecurityTest {
     private NotificationService notificationService;
 
     @MockitoBean
-    private ProfileUpdateService profileUpdateService;
+    private AccountSettingsService accountSettingsService;
+
+    @MockitoBean
+    private ProfileRideHistoryService rideHistoryService;
 
     @MockitoBean
     private CustomUserDetailsService customUserDetailsService;

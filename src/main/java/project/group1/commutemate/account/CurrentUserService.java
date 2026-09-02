@@ -51,9 +51,11 @@ public class CurrentUserService {
                     return new Profile(
                             u.getEmail(),
                             u.getFullName(),
+                            u.getUsername(),
                             u.getRole(),
                             points,
-                            ecoScore);
+                            ecoScore,
+                            u.hasAvatar());
                 });
     }
 }

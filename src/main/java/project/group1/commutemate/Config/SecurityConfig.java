@@ -103,7 +103,7 @@ public class SecurityConfig {
                         "/ride-requests/*/confirm",
                         "/ride-requests/*/reject")
                         .hasRole("DRIVER")
-                .requestMatchers(HttpMethod.POST, "/rides/*/delete")
+                .requestMatchers(HttpMethod.POST, "/rides/*/delete", "/profile/vehicle")
                         .hasRole("DRIVER")
                 // Epic 4: post-ride workflow
                 .requestMatchers(HttpMethod.POST, "/rides/*/arrived")

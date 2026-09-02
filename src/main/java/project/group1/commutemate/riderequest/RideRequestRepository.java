@@ -9,6 +9,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -38,6 +39,17 @@ public interface RideRequestRepository extends JpaRepository<RideRequest, Long> 
     // upcoming-only ride lookup.
     @EntityGraph(attributePaths = "ride")
     List<RideRequest> findByRide_DriverEmailIgnoreCaseAndStatus(String driverEmail, RequestStatus status);
+
+
+    @Modifying
+    @Query("update RideRequest r set r.riderEmail = :newEmail where lower(r.riderEmail) = lower(:oldEmail)")
+    int updateRiderEmail(@Param("oldEmail") String oldEmail, @Param("newEmail") String newEmail);
+
+    // Read-only lookup used when rendering a rider identity to the ride owner.
+    // Fetch the ride in the same query so avatar authorization never relies on OSIV/lazy loading.
+    @EntityGraph(attributePaths = "ride")
+    @Query("select request from RideRequest request where request.id = :id")
+    Optional<RideRequest> findByIdWithRide(@Param("id") Long id);
 
     // Finds a ride request by its id and locks it
     @Lock(LockModeType.PESSIMISTIC_WRITE)

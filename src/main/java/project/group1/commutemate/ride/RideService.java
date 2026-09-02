@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,7 @@ import project.group1.commutemate.ride.Ride;
 import project.group1.commutemate.ride.RideLocations;
 import project.group1.commutemate.ride.RideRepository;
 import project.group1.commutemate.account.User;
+import project.group1.commutemate.account.UserRepository;
 import project.group1.commutemate.reward.RewardService;
 
 /** Ride creation, lookup, search, and ownership. */
@@ -24,10 +26,17 @@ public class RideService {
 
     private final RideRepository rideRepository;
     private final Clock clock;
+    private final UserRepository userRepository;
 
     public RideService(RideRepository rideRepository, Clock clock) {
+        this(rideRepository, clock, null);
+    }
+
+    @Autowired
+    public RideService(RideRepository rideRepository, Clock clock, UserRepository userRepository) {
         this.rideRepository = rideRepository;
         this.clock = clock;
+        this.userRepository = userRepository;
     }
 
     public List<Ride> findAllUpcoming() {
@@ -135,7 +144,7 @@ private Comparator<Ride> recommendedComparator() {
         int ecoScore = Math.min(95, 55 + seats * 8);
         Ride ride = new Ride(normalizeEmail(driverEmail), driverName.trim(), initialsOf(driverName),
                 pickup, destination, departAt, seats, 0, price, points, ecoScore,
-                "Your vehicle", 5.0, blankToNull(notes));
+                vehicleLabel(driverEmail), 5.0, blankToNull(notes));
         return rideRepository.save(ride);
     }
 
@@ -206,6 +215,26 @@ private Comparator<Ride> recommendedComparator() {
             }
         }
         return initials.toString();
+    }
+
+    private String vehicleLabel(String driverEmail) {
+        if (userRepository == null) {
+            return "Your vehicle";
+        }
+        return userRepository.findByEmailIgnoreCase(driverEmail)
+                .filter(User::hasVehicle)
+                .map(user -> {
+                    StringBuilder label = new StringBuilder();
+                    if (user.getVehicleYear() != null) {
+                        label.append(user.getVehicleYear()).append(' ');
+                    }
+                    label.append(user.getVehicleMake()).append(' ').append(user.getVehicleModel());
+                    if (user.getVehicleColor() != null) {
+                        label.append(" · ").append(user.getVehicleColor());
+                    }
+                    return label.toString();
+                })
+                .orElse("Vehicle details on profile");
     }
 
     private String normalizeEmail(String email) {

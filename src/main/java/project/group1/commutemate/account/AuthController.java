@@ -33,6 +33,7 @@ public class AuthController {
     public String authPage(@RequestParam(defaultValue = "login") String mode,
                            @RequestParam(required = false) String error,
                            @RequestParam(required = false) String registered,
+                           @RequestParam(required = false) String deleted,
                            HttpSession session,
                            Model model) {
         // Already signed in — go to the member's own dashboard instead
@@ -57,6 +58,9 @@ public class AuthController {
         }
         if (registered != null) {
             model.addAttribute("success", "Account created — log in with your SFU email.");
+        }
+        if (deleted != null) {
+            model.addAttribute("success", "Your CommuteMate account has been deleted.");
         }
         return "auth";
     }

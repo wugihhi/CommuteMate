@@ -8,6 +8,7 @@ import jakarta.persistence.LockModeType;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,6 +26,11 @@ public interface RideRepository extends JpaRepository<Ride, Long> {
     // All rides regardless of time (for reward totals). JOIN FETCH avoids N+1.
     @Query("select distinct r from Ride r left join fetch r.requests where lower(r.driverEmail) = lower(:driverEmail)")
     List<Ride> findByDriverEmailIgnoreCase(@Param("driverEmail") String driverEmail);
+
+
+    @Modifying
+    @Query("update Ride r set r.driverEmail = :newEmail where lower(r.driverEmail) = lower(:oldEmail)")
+    int updateDriverEmail(@Param("oldEmail") String oldEmail, @Param("newEmail") String newEmail);
 
     // Checks if there are any rides that depart after the given time
     boolean existsByDepartAtAfter(LocalDateTime now);
