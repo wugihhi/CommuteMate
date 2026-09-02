@@ -1,4 +1,4 @@
-package project.group1.commutemate.Config;
+package project.group1.commutemate.config;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -103,7 +103,7 @@ public class SecurityConfig {
                         "/ride-requests/*/confirm",
                         "/ride-requests/*/reject")
                         .hasRole("DRIVER")
-                .requestMatchers(HttpMethod.POST, "/rides/*/delete")
+                .requestMatchers(HttpMethod.POST, "/rides/*/delete", "/profile/vehicle")
                         .hasRole("DRIVER")
                 // Epic 4: post-ride workflow
                 .requestMatchers(HttpMethod.POST, "/rides/*/arrived")

@@ -12,8 +12,11 @@ https://commutemate-jfk7.onrender.com/
 - Passwords are hashed with BCrypt.
 - Successful login redirects each user to the dashboard for their role.
 - Failed forms preserve safe input values and show field-level validation messages.
-- Users can view their profile, update their full name, and change their password.
-- Profile name changes are synchronized with existing ride and request records.
+- The redesigned profile separates first name, last name, and a unique `@CommuteMate ID`.
+- Members can upload/remove an avatar, see their join date and completed ride history, and manage sign-in email/password from dedicated security sections.
+- Drivers can maintain vehicle make, model, year, color, and plate information; new rides use the public vehicle summary without exposing the plate.
+- Email and identity changes are synchronized with ride, request, notification, and chat records.
+- Account deletion requires password + explicit `DELETE` confirmation, removes active data, and anonymizes completed ride history so other members keep a consistent record.
 - JDBC-backed sessions and a persistent remember-me key support deployment restarts.
 - Custom `403`, `404`, `500`, and general error pages are included.
 
@@ -179,7 +182,7 @@ Open-Meteo does not require an API key.
 | `/rides/{rideId}` | Authenticated | Ride details and request controls |
 | `/rides/{rideId}/chat` | Ride participants | Persistent ride conversation |
 | `/notifications` | Authenticated | Notification center |
-| `/profile` | Authenticated | Account details, name update, and password update |
+| `/profile` | Authenticated | Profile photo, identity, email/password security, vehicle details, completed rides, and account deletion |
 
 ## External Services
 
@@ -209,7 +212,7 @@ The JaCoCo HTML report is generated at:
 target/site/jacoco/index.html
 ```
 
-The tests cover authentication and authorization, form validation, profiles, rides, filtering, request coordination, post-ride completion, rewards, notifications, persistent chat, unread indicators, external API parsing/fallbacks, and custom error pages.
+The tests cover authentication and authorization, form validation, profile identity/email/avatar flows, completed ride history, rides, filtering, request coordination, post-ride completion, rewards, notifications, persistent chat, unread indicators, external API parsing/fallbacks, and custom error pages.
 
 GitHub Actions runs `./mvnw clean verify` for pushes and pull requests targeting `master`, then uploads test reports and the JaCoCo report as workflow artifacts.
 
@@ -218,18 +221,20 @@ GitHub Actions runs `./mvnw clean verify` for pushes and pull requests targeting
 ```text
 src/main/java/project/group1/commutemate/
 ├── Config/          Spring Security, caching, and time configuration
-├── User/            Accounts, registration, current-user, and profile updates
-├── controller/      MVC and chat HTTP endpoints
-├── exception/       Domain-specific application exceptions
-├── model/           Rides, requests, notifications, chat, transit, and weather models
-├── repository/      Spring Data JPA repositories
-├── service/         Ride, coordination, chat, notification, transit, and weather logic
-└── RewardService.java
+├── account/         Registration, profile settings, avatar storage, and account lifecycle
+├── chat/            Ride chat, read state, and persistence
+├── notification/    Notification model, repository, service, and web endpoints
+├── reward/          Completion-based rewards and Eco-Score
+├── ride/            Ride model, repository, service, and MVC endpoints
+├── riderequest/     Seat request workflow and coordination
+├── transit/         TransLink integration and presentation
+├── weather/         Burnaby Mountain weather integration
+└── web/             Shared web concerns and error handling
 
 src/main/resources/
 ├── templates/       Thymeleaf pages and shared fragments
 ├── static/css/      Generated Tailwind stylesheet
-├── static/js/       General interactions and ride-chat polling
+├── static/js/       General interactions, profile UX, and ride-chat polling
 ├── translink/       Route reference data
 └── application.properties
 ```

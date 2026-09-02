@@ -1,90 +1,485 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Your profile — CommuteMate',
-  'View and update your CommuteMate account details.')}"></head>
+<head th:replace="~{fragments/layout :: head('Profile & settings — CommuteMate',
+  'Manage your CommuteMate identity, security, vehicle, ride history, and account.')}" ></head>
 <body>
 <div class="min-h-screen bg-background">
+  <header th:replace="~{fragments/layout :: nav('profile')}"></header>
 
-  <header th:replace="~{fragments/layout :: nav('')}"></header>
+  <main>
+    <!-- Profile hero: intentionally echoes the landing page's soft topo treatment. -->
+    <section class="border-b border-border/70 bg-hero-topo">
+      <div class="mx-auto max-w-7xl px-6 py-10 md:py-14">
+        <div class="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+          <div class="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-center">
+            <div class="relative shrink-0" id="profile-photo">
+              <div class="grid h-24 w-24 place-items-center overflow-hidden rounded-3xl border border-border bg-card shadow-lift sm:h-28 sm:w-28">
+                <img th:if="${account.avatarPresent}"
+                     th:src="@{/profile/avatar}"
+                     alt="Profile photo"
+                     class="h-full w-full object-cover" data-avatar-preview="data-avatar-preview" />
+                <span th:unless="${account.avatarPresent}"
+                      th:text="${profile.initials}"
+                      class="font-display text-3xl font-semibold text-primary" data-avatar-fallback="data-avatar-fallback">RR</span>
+                <img class="hidden h-full w-full object-cover" alt="New profile photo preview" data-avatar-local-preview="data-avatar-local-preview" />
+              </div>
+              <span class="absolute -bottom-1 -right-1 grid h-9 w-9 place-items-center rounded-xl border-4 border-background bg-primary text-primary-foreground shadow-soft" aria-hidden="true">
+                <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7.8 6H5a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V9a3 3 0 0 0-3-3h-2.8z"/><circle cx="12" cy="13" r="3"/></svg>
+              </span>
+            </div>
 
-  <main class="mx-auto max-w-2xl px-6 py-10">
-    <p class="text-sm font-medium text-primary">Your profile</p>
-    <h1 class="mt-1 font-display text-3xl font-semibold tracking-tight md:text-4xl">Account settings</h1>
-    <p class="mt-1.5 text-sm text-muted-foreground">Update your name or change your password.</p>
+            <div class="min-w-0">
+              <div class="mb-2 flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+                      th:text="${profile.capabilityLabel}">Rider</span>
+                <span class="inline-flex items-center gap-1 rounded-full border border-border bg-card/75 px-2.5 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
+                  <svg class="h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                  SFU member
+                </span>
+              </div>
+              <h1 class="truncate font-display text-3xl font-semibold tracking-tight md:text-4xl" th:text="${account.fullName}">Riley Rider</h1>
+              <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                <span class="font-medium text-foreground" th:text="'@' + ${account.username}">@riley</span>
+                <span class="hidden sm:inline">•</span>
+                <span th:text="${memberSince}">Member since August 2026</span>
+              </div>
+            </div>
+          </div>
 
-    <div class="mt-8 rounded-2xl border border-border bg-card p-6 card-lift">
-      <h2 class="font-display text-lg font-semibold">Profile details</h2>
-      <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-        <div>
-          <dt class="text-muted-foreground">Email</dt>
-          <dd class="font-medium" th:text="${profile.email}">alex@sfu.ca</dd>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:min-w-[430px]">
+            <div class="rounded-2xl border border-border bg-card/80 p-4 backdrop-blur">
+              <p class="text-xs font-medium text-muted-foreground">Completed rides</p>
+              <p class="mt-1 font-display text-2xl font-semibold" th:text="${completedRideCount}">12</p>
+            </div>
+            <div class="rounded-2xl border border-border bg-card/80 p-4 backdrop-blur">
+              <p class="text-xs font-medium text-muted-foreground">Points</p>
+              <p class="mt-1 font-display text-2xl font-semibold" th:text="${profile.points}">120</p>
+            </div>
+            <div class="col-span-2 rounded-2xl border border-border bg-card/80 p-4 backdrop-blur sm:col-span-1">
+              <p class="text-xs font-medium text-muted-foreground" th:text="${profile.driverCapable} ? 'Eco-Score' : 'Account'">Account</p>
+              <p class="mt-1 font-display text-2xl font-semibold" th:if="${profile.driverCapable}" th:text="${profile.ecoScore}">88</p>
+              <p class="mt-1 text-sm font-semibold" th:unless="${profile.driverCapable}">Verified</p>
+            </div>
+          </div>
         </div>
-        <div>
-          <dt class="text-muted-foreground">Role</dt>
-          <dd class="font-medium capitalize" th:text="${profile.role.label()}">rider</dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground">Points</dt>
-          <dd class="font-medium" th:text="${profile.points}">0</dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground">Eco-Score</dt>
-          <dd class="font-medium" th:text="${profile.ecoScore}">0</dd>
-        </div>
-      </dl>
-      <p class="mt-3 text-xs text-muted-foreground">
-        Email and role can't be changed here — email is your sign-in identity, and role determines which dashboard you use.
-      </p>
-    </div>
+      </div>
+    </section>
 
-    <div class="mt-6 rounded-2xl border border-border bg-card p-6 card-lift">
-      <h2 class="font-display text-lg font-semibold">Full name</h2>
-      <p th:if="${nameSuccess}" class="mt-3 rounded-md bg-primary/10 px-3 py-2 text-sm text-primary" th:text="${nameSuccess}"></p>
-      <p th:if="${nameError}" class="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive" th:text="${nameError}"></p>
+    <div class="mx-auto grid max-w-7xl gap-8 px-6 py-10 lg:grid-cols-[230px_minmax(0,1fr)] lg:py-12">
+      <aside class="hidden lg:block">
+        <nav class="sticky top-24 space-y-1" aria-label="Profile settings">
+          <p class="mb-3 px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Settings</p>
+          <a href="#personal" class="profile-side-link">
+            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Personal info
+          </a>
+          <a href="#email" class="profile-side-link">
+            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            Email
+          </a>
+          <a href="#security" class="profile-side-link">
+            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Security
+          </a>
+          <a href="#driving" class="profile-side-link">
+            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a2 2 0 0 0-1.56-1.95l-.88-.22L17.1 6.6A2 2 0 0 0 15.4 5H6.6a2 2 0 0 0-1.7 1.6l-1.46 4.08-.88.22A2 2 0 0 0 1 12.85V16h3"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
+            Driving
+          </a>
+          <a href="#rides" class="profile-side-link">
+            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M3 6h18"/><path d="M3 18h18"/></svg>
+            Ride history
+          </a>
+          <a href="#danger" class="profile-side-link text-destructive hover:bg-destructive/5 hover:text-destructive">
+            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>
+            Delete account
+          </a>
+        </nav>
+      </aside>
 
-      <form th:action="@{/profile/name}" th:object="${nameForm}" method="post" class="mt-4 space-y-3">
-        <div class="space-y-1.5">
-          <label for="fullName" class="text-sm font-medium">Full name</label>
-          <input id="fullName" th:field="*{fullName}"
-                 class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm" />
-        </div>
-        <button type="submit"
-                class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm bg-primary text-primary-foreground shadow hover:bg-primary/90 h-10 px-6">
-          Save name
-        </button>
-      </form>
-    </div>
+      <div class="min-w-0 space-y-7">
+        <!-- Photo -->
+        <section id="photo-settings" class="profile-card scroll-mt-24" aria-labelledby="photo-heading">
+          <div class="profile-card-header">
+            <div>
+              <h2 id="photo-heading" class="profile-card-title">Profile photo</h2>
+              <p class="profile-card-description">Help your driver or rider recognize you at pickup.</p>
+            </div>
+          </div>
+          <div class="profile-card-body">
+            <div th:if="${avatarSuccess}" class="profile-alert profile-alert-success" th:text="${avatarSuccess}"></div>
+            <div th:if="${avatarError}" class="profile-alert profile-alert-error" th:text="${avatarError}"></div>
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div class="flex items-center gap-4">
+                <div class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border bg-secondary">
+                  <img th:if="${account.avatarPresent}" th:src="@{/profile/avatar}" alt="Current profile photo" class="h-full w-full object-cover" />
+                  <span th:unless="${account.avatarPresent}" th:text="${profile.initials}" class="font-display text-xl font-semibold text-primary">RR</span>
+                </div>
+                <div>
+                  <p class="text-sm font-medium">JPG, PNG, or WebP</p>
+                  <p class="mt-0.5 text-xs text-muted-foreground">Square images work best · max 3 MB.</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <form th:action="@{/profile/avatar}" method="post" enctype="multipart/form-data" class="inline-flex items-center gap-2" data-avatar-form="data-avatar-form">
+                  <input id="avatar" type="file" name="avatar" accept="image/jpeg,image/png,image/webp" class="sr-only" data-avatar-input="data-avatar-input" />
+                  <label for="avatar" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2">Choose photo</label>
+                  <button type="submit" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2 hidden" data-avatar-submit="data-avatar-submit">Upload</button>
+                </form>
+                <form th:if="${account.avatarPresent}" th:action="@{/profile/avatar/remove}" method="post">
+                  <button type="submit" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2">Remove</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
 
-    <div class="mt-6 rounded-2xl border border-border bg-card p-6 card-lift">
-      <h2 class="font-display text-lg font-semibold">Change password</h2>
-      <p th:if="${passwordSuccess}" class="mt-3 rounded-md bg-primary/10 px-3 py-2 text-sm text-primary" th:text="${passwordSuccess}"></p>
-      <p th:if="${passwordError}" class="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive" th:text="${passwordError}"></p>
+        <!-- Personal -->
+        <section id="personal" class="profile-card scroll-mt-24" aria-labelledby="personal-heading" th:attr="data-profile-error=${profileErrorSection == 'personal'}">
+          <div class="profile-card-header">
+            <div>
+              <h2 id="personal-heading" class="profile-card-title">Personal information</h2>
+              <p class="profile-card-description">Your real name builds trust; your CommuteMate ID is the shorter handle shown around the app.</p>
+            </div>
+            <span class="profile-section-icon">
+              <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </span>
+          </div>
+          <div class="profile-card-body">
+            <div th:if="${identitySuccess}" class="profile-alert profile-alert-success" th:text="${identitySuccess}"></div>
+            <div th:if="${identityError}" class="profile-alert profile-alert-error" role="alert" tabindex="-1" data-profile-error-summary="data-profile-error-summary" th:text="${identityError}"></div>
 
-      <form th:action="@{/profile/password}" th:object="${passwordForm}" method="post" class="mt-4 space-y-3">
-        <div class="space-y-1.5">
-          <label for="currentPassword" class="text-sm font-medium">Current password</label>
-          <input id="currentPassword" type="password" th:field="*{currentPassword}"
-                 class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm" />
-        </div>
-        <div class="space-y-1.5">
-          <label for="newPassword" class="text-sm font-medium">New password</label>
-          <input id="newPassword" type="password" th:field="*{newPassword}"
-                 class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm" />
-        </div>
-        <div class="space-y-1.5">
-          <label for="confirmPassword" class="text-sm font-medium">Confirm new password</label>
-          <input id="confirmPassword" type="password" th:field="*{confirmPassword}"
-                 class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm" />
-        </div>
-        <button type="submit"
-                class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm bg-primary text-primary-foreground shadow hover:bg-primary/90 h-10 px-6">
-          Update password
-        </button>
-      </form>
+            <form th:action="@{/profile/identity}" th:object="${identityForm}" method="post" class="space-y-5">
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div class="profile-field">
+                  <label for="firstName">First name</label>
+                  <input id="firstName" th:field="*{firstName}" autocomplete="given-name" class="profile-input" th:classappend="${#fields.hasErrors('firstName')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('firstName')}" />
+                  <p class="profile-field-error" th:if="${#fields.hasErrors('firstName')}" th:errors="*{firstName}"></p>
+                </div>
+                <div class="profile-field">
+                  <label for="lastName">Last name</label>
+                  <input id="lastName" th:field="*{lastName}" autocomplete="family-name" class="profile-input" th:classappend="${#fields.hasErrors('lastName')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('lastName')}" />
+                  <p class="profile-field-error" th:if="${#fields.hasErrors('lastName')}" th:errors="*{lastName}"></p>
+                </div>
+              </div>
+              <div class="profile-field max-w-xl">
+                <label for="username">CommuteMate ID</label>
+                <div class="relative">
+                  <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground">@</span>
+                  <input id="username" th:field="*{username}" autocomplete="username" class="profile-input pl-8" th:classappend="${#fields.hasErrors('username')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('username')}" />
+                </div>
+                <p class="profile-field-hint">2–30 characters. Letters, numbers, periods, and underscores.</p>
+                <p class="profile-field-error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}"></p>
+              </div>
+              <div class="flex justify-end border-t border-border pt-5">
+                <button type="submit" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2">Save personal info</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Email -->
+        <section id="email" class="profile-card scroll-mt-24" aria-labelledby="email-heading" th:attr="data-profile-error=${profileErrorSection == 'email'}">
+          <div class="profile-card-header">
+            <div>
+              <h2 id="email-heading" class="profile-card-title">Sign-in email</h2>
+              <p class="profile-card-description">Your SFU email is your login and the address tied to your CommuteMate account.</p>
+            </div>
+            <span class="profile-section-icon">
+              <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            </span>
+          </div>
+          <div class="profile-card-body">
+            <div th:if="${emailSuccess}" class="profile-alert profile-alert-success" th:text="${emailSuccess}"></div>
+            <div th:if="${emailError}" class="profile-alert profile-alert-error" role="alert" tabindex="-1" data-profile-error-summary="data-profile-error-summary" th:text="${emailError}"></div>
+            <form th:action="@{/profile/email}" th:object="${emailForm}" method="post" class="space-y-5">
+              <div class="grid gap-4 md:grid-cols-2">
+                <div class="profile-field">
+                  <label for="newEmail">New SFU email</label>
+                  <input id="newEmail" type="email" th:field="*{newEmail}" autocomplete="email" class="profile-input" th:classappend="${#fields.hasErrors('newEmail')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('newEmail')}" />
+                  <p class="profile-field-error" th:if="${#fields.hasErrors('newEmail')}" th:errors="*{newEmail}"></p>
+                </div>
+                <div class="profile-field">
+                  <label for="emailPassword">Current password</label>
+                  <div class="relative">
+                    <input id="emailPassword" type="password" th:field="*{currentPassword}" autocomplete="current-password" class="profile-input pr-11" th:classappend="${#fields.hasErrors('currentPassword')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('currentPassword')}" />
+                    <button type="button" class="profile-password-toggle" data-password-toggle="emailPassword" aria-label="Show password">Show</button>
+                  </div>
+                  <p class="profile-field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}"></p>
+                </div>
+              </div>
+              <div class="rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+                For security, changing your sign-in email requires your current password. Only <span class="font-semibold text-foreground">@sfu.ca</span> addresses are accepted.
+              </div>
+              <div class="flex justify-end border-t border-border pt-5">
+                <button type="submit" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2">Change email</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Password -->
+        <section id="security" class="profile-card scroll-mt-24" aria-labelledby="security-heading" th:attr="data-profile-error=${profileErrorSection == 'security'}">
+          <div class="profile-card-header">
+            <div>
+              <h2 id="security-heading" class="profile-card-title">Password & security</h2>
+              <p class="profile-card-description">Use a unique password you do not reuse on your SFU account or other services.</p>
+            </div>
+            <span class="profile-section-icon">
+              <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </span>
+          </div>
+          <div class="profile-card-body">
+            <div th:if="${passwordSuccess}" class="profile-alert profile-alert-success" th:text="${passwordSuccess}"></div>
+            <div th:if="${passwordError}" class="profile-alert profile-alert-error" role="alert" tabindex="-1" data-profile-error-summary="data-profile-error-summary" th:text="${passwordError}"></div>
+            <form th:action="@{/profile/password}" th:object="${passwordForm}" method="post" class="space-y-5">
+              <div class="profile-field max-w-xl">
+                <label for="currentPassword">Current password</label>
+                <div class="relative">
+                  <input id="currentPassword" type="password" th:field="*{currentPassword}" autocomplete="current-password" class="profile-input pr-11"
+                           th:classappend="${#fields.hasErrors('currentPassword')} ? ' field-error' : ''"
+                           th:attr="aria-invalid=${#fields.hasErrors('currentPassword')}" />
+                  <button type="button" class="profile-password-toggle" data-password-toggle="currentPassword" aria-label="Show current password">Show</button>
+                </div>
+                <p class="profile-field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}"></p>
+              </div>
+              <div class="grid gap-4 md:grid-cols-2">
+                <div class="profile-field">
+                  <label for="newPassword">New password</label>
+                  <div class="relative">
+                    <input id="newPassword" type="password" th:field="*{newPassword}" autocomplete="new-password" class="profile-input pr-11" data-new-password="data-new-password"
+                           th:classappend="${#fields.hasErrors('newPassword')} ? ' field-error' : ''"
+                           th:attr="aria-invalid=${#fields.hasErrors('newPassword')}" />
+                    <button type="button" class="profile-password-toggle" data-password-toggle="newPassword" aria-label="Show new password">Show</button>
+                  </div>
+                  <p class="profile-field-error" th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}"></p>
+                </div>
+                <div class="profile-field">
+                  <label for="confirmPassword">Confirm new password</label>
+                  <div class="relative">
+                    <input id="confirmPassword" type="password" th:field="*{confirmPassword}" autocomplete="new-password" class="profile-input pr-11"
+                           th:classappend="${#fields.hasErrors('confirmPassword')} ? ' field-error' : ''"
+                           th:attr="aria-invalid=${#fields.hasErrors('confirmPassword')}" />
+                    <button type="button" class="profile-password-toggle" data-password-toggle="confirmPassword" aria-label="Show confirmed password">Show</button>
+                  </div>
+                  <p class="profile-field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></p>
+                </div>
+              </div>
+              <div class="grid gap-2 rounded-xl border border-border bg-muted/40 p-4 text-xs text-muted-foreground sm:grid-cols-2" data-password-rules="data-password-rules">
+                <span class="flex items-center gap-2" data-password-rule="length"><span class="h-1.5 w-1.5 rounded-full bg-muted-foreground/50"></span> At least 8 characters</span>
+                <span class="flex items-center gap-2" data-password-rule="mixed"><span class="h-1.5 w-1.5 rounded-full bg-muted-foreground/50"></span> Mix letters and numbers</span>
+              </div>
+              <div class="flex justify-end border-t border-border pt-5">
+                <button type="submit" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2">Update password</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Driving capability -->
+        <section id="driving" class="profile-card scroll-mt-24" aria-labelledby="driving-heading" th:attr="data-profile-error=${profileErrorSection == 'vehicle'}">
+          <div class="profile-card-header">
+            <div>
+              <h2 id="driving-heading" class="profile-card-title">Driving</h2>
+              <p class="profile-card-description">Offer rides when it suits you. Driver access is added to your account — it never replaces Rider access.</p>
+            </div>
+            <span class="profile-section-icon">
+              <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a2 2 0 0 0-1.56-1.95l-.88-.22L17.1 6.6A2 2 0 0 0 15.4 5H6.6a2 2 0 0 0-1.7 1.6l-1.46 4.08-.88.22A2 2 0 0 0 1 12.85V16h3"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
+            </span>
+          </div>
+          <div class="profile-card-body">
+            <div th:if="${driverSuccess}" class="profile-alert profile-alert-success" th:text="${driverSuccess}"></div>
+
+            <div th:unless="${profile.driverCapable}" class="overflow-hidden rounded-2xl border border-primary/20 bg-primary/5">
+              <div class="p-5 sm:p-6">
+                <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div class="max-w-2xl">
+                    <div class="mb-3 inline-flex items-center gap-2 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                      <span class="h-1.5 w-1.5 rounded-full bg-primary"></span> Optional upgrade
+                    </div>
+                    <h3 class="font-display text-xl font-semibold tracking-tight">Become a driver</h3>
+                    <p class="mt-2 text-sm text-muted-foreground">Publish trips to campus, manage seat requests, and earn driver points and Eco-Score. Your current rider dashboard, ride requests, history, and rewards stay available.</p>
+                  </div>
+                  <form th:action="@{/profile/driver/enable}" method="post" class="shrink-0">
+                    <button type="submit" class="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                      <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14"/><path d="M6 13h12l-1.5-5h-9z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
+                      Become a driver
+                    </button>
+                  </form>
+                </div>
+                <div class="mt-5 grid gap-2 border-t border-primary/20 pt-5 text-xs text-muted-foreground sm:grid-cols-3">
+                  <span class="flex items-center gap-2"><svg class="h-4 w-4 text-primary" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>Create and manage rides</span>
+                  <span class="flex items-center gap-2"><svg class="h-4 w-4 text-primary" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>Keep all Rider features</span>
+                  <span class="flex items-center gap-2"><svg class="h-4 w-4 text-primary" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>One account, both modes</span>
+                </div>
+              </div>
+            </div>
+
+            <div th:if="${profile.driverCapable}" class="space-y-5">
+              <div class="flex flex-col gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-start gap-3">
+                  <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+                    <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>
+                  </span>
+                  <div>
+                    <p class="text-sm font-semibold">Driver access is active</p>
+                    <p class="mt-0.5 text-xs text-muted-foreground">You can switch between Ride and Drive anytime. Rider access remains active.</p>
+                  </div>
+                </div>
+                <a th:href="@{/dashboard/driver}" class="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground">Open driver dashboard</a>
+              </div>
+
+              <div>
+                <div class="mb-3">
+                  <h3 class="text-sm font-semibold">Vehicle information</h3>
+                  <p class="mt-1 text-xs text-muted-foreground">Help riders identify the right car at pickup.</p>
+                </div>
+                <div th:if="${vehicleSuccess}" class="profile-alert profile-alert-success" th:text="${vehicleSuccess}"></div>
+                <div th:if="${vehicleError}" class="profile-alert profile-alert-error" role="alert" tabindex="-1" data-profile-error-summary="data-profile-error-summary" th:text="${vehicleError}"></div>
+                <form th:action="@{/profile/vehicle}" th:object="${vehicleForm}" method="post" class="space-y-5">
+                  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div class="profile-field">
+                      <label for="vehicleMake">Make</label>
+                      <input id="vehicleMake" th:field="*{make}" placeholder="Toyota" class="profile-input"
+                             th:classappend="${#fields.hasErrors('make')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('make')}" />
+                      <p class="profile-field-error" th:if="${#fields.hasErrors('make')}" th:errors="*{make}"></p>
+                    </div>
+                    <div class="profile-field">
+                      <label for="vehicleModel">Model</label>
+                      <input id="vehicleModel" th:field="*{model}" placeholder="Corolla" class="profile-input"
+                             th:classappend="${#fields.hasErrors('model')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('model')}" />
+                      <p class="profile-field-error" th:if="${#fields.hasErrors('model')}" th:errors="*{model}"></p>
+                    </div>
+                    <div class="profile-field">
+                      <label for="vehicleYear">Year</label>
+                      <input id="vehicleYear" type="number" th:field="*{year}" min="1990" max="2030" placeholder="2022" class="profile-input"
+                             th:classappend="${#fields.hasErrors('year')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('year')}" />
+                      <p class="profile-field-error" th:if="${#fields.hasErrors('year')}" th:errors="*{year}"></p>
+                    </div>
+                    <div class="profile-field">
+                      <label for="vehicleColor">Color</label>
+                      <input id="vehicleColor" th:field="*{color}" placeholder="White" class="profile-input"
+                             th:classappend="${#fields.hasErrors('color')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('color')}" />
+                      <p class="profile-field-error" th:if="${#fields.hasErrors('color')}" th:errors="*{color}"></p>
+                    </div>
+                    <div class="profile-field sm:col-span-1 lg:col-span-2">
+                      <label for="vehiclePlate">Licence plate</label>
+                      <input id="vehiclePlate" th:field="*{plate}" placeholder="ABC 123" class="profile-input uppercase"
+                             th:classappend="${#fields.hasErrors('plate')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('plate')}" />
+                      <p class="profile-field-error" th:if="${#fields.hasErrors('plate')}" th:errors="*{plate}"></p>
+                    </div>
+                  </div>
+                  <div class="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4">
+                    <svg class="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                    <p class="text-xs text-muted-foreground">Vehicle details are shown only where they help coordinate a ride. Avoid adding personal information in these fields.</p>
+                  </div>
+                  <div class="flex justify-end border-t border-border pt-5">
+                    <button type="submit" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2">Save vehicle</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Completed rides -->
+        <section id="rides" class="profile-card scroll-mt-24" aria-labelledby="rides-heading">
+          <div class="profile-card-header">
+            <div>
+              <h2 id="rides-heading" class="profile-card-title">Completed rides</h2>
+              <p class="profile-card-description">Your finished CommuteMate trips, newest first.</p>
+            </div>
+            <span class="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground" th:text="${completedRideCount}">0</span>
+          </div>
+          <div class="profile-card-body">
+            <div th:if="${#lists.isEmpty(completedRides)}" class="rounded-2xl border border-dashed border-border bg-muted/30 px-6 py-10 text-center">
+              <span class="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-secondary text-muted-foreground">
+                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>
+              </span>
+              <h3 class="mt-3 text-sm font-semibold">No completed rides yet</h3>
+              <p class="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">Once a ride is completed, it will appear here automatically.</p>
+            </div>
+
+            <div th:unless="${#lists.isEmpty(completedRides)}" class="divide-y divide-border">
+              <a th:each="ride, stat : ${completedRides}"
+                 th:href="@{/rides/{id}(id=${ride.rideId})}"
+                 th:classappend="${stat.index >= 6} ? ' hidden' : ''"
+                 th:attr="data-completed-ride-extra=${stat.index >= 6}"
+                 class="group flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex min-w-0 items-start gap-3">
+                  <span class="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                  </span>
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-semibold"><span th:text="${ride.from}">Metrotown</span> <span class="text-muted-foreground">→</span> <span th:text="${ride.to}">SFU</span></p>
+                    <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span th:text="${ride.date + ' · ' + ride.time}">Aug 20, 2026 · 8:10 AM</span>
+                      <span>•</span>
+                      <span th:text="${ride.companion}">Alex Chen</span>
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 pl-12 sm:pl-0">
+                  <span class="text-xs font-semibold text-primary" th:text="'+' + ${ride.points} + ' pts'">+10 pts</span>
+                  <svg class="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </div>
+              </a>
+            </div>
+            <div th:if="${completedRideCount > 6}" class="mt-5 flex justify-center border-t border-border pt-5">
+              <button type="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2" data-rides-toggle="data-rides-toggle"
+                      th:attr="data-total=${completedRideCount}">Show all completed rides</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Danger zone -->
+        <section id="danger" class="overflow-hidden rounded-2xl border border-destructive/30 bg-card scroll-mt-24" aria-labelledby="danger-heading" th:attr="data-profile-error=${profileErrorSection == 'danger'}">
+          <div class="flex items-start justify-between gap-4 border-b border-destructive/15 bg-destructive/5 px-6 py-5">
+            <div>
+              <h2 id="danger-heading" class="font-display text-lg font-semibold text-destructive">Danger zone</h2>
+              <p class="mt-1 text-sm text-muted-foreground">Account deletion is permanent. Completed ride records are anonymized where needed for other members' history.</p>
+            </div>
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive">
+              <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>
+            </span>
+          </div>
+          <div class="p-6">
+            <div th:if="${deleteError}" class="profile-alert profile-alert-error" role="alert" tabindex="-1" data-profile-error-summary="data-profile-error-summary" th:text="${deleteError}"></div>
+            <details class="group rounded-xl border border-destructive/25 bg-background" th:attr="open=${profileErrorSection == 'danger'} ? 'open' : null">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 text-sm font-semibold text-destructive">
+                Delete my CommuteMate account
+                <svg class="h-4 w-4 transition-transform group-open:rotate-180" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <div class="border-t border-destructive/15 p-4">
+                <p class="text-sm text-muted-foreground">To confirm, enter your current password and type <strong class="text-foreground">DELETE</strong>.</p>
+                <form th:action="@{/profile/delete}" th:object="${deleteForm}" method="post" class="mt-4 grid gap-4 md:grid-cols-2">
+                  <div class="profile-field">
+                    <label for="deletePassword">Current password</label>
+                    <input id="deletePassword" type="password" th:field="*{currentPassword}" autocomplete="current-password" class="profile-input"
+                           th:classappend="${#fields.hasErrors('currentPassword')} ? ' field-error' : ''"
+                           th:attr="aria-invalid=${#fields.hasErrors('currentPassword')}" />
+                    <p class="profile-field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}"></p>
+                  </div>
+                  <div class="profile-field">
+                    <label for="deleteConfirmation">Type DELETE</label>
+                    <input id="deleteConfirmation" th:field="*{confirmation}" autocomplete="off" class="profile-input" placeholder="DELETE"
+                           th:classappend="${#fields.hasErrors('confirmation')} ? ' field-error' : ''"
+                           th:attr="aria-invalid=${#fields.hasErrors('confirmation')}" />
+                    <p class="profile-field-error" th:if="${#fields.hasErrors('confirmation')}" th:errors="*{confirmation}"></p>
+                  </div>
+                  <div class="md:col-span-2 flex justify-end">
+                    <button type="submit" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm bg-destructive text-destructive-foreground shadow hover:bg-destructive/90 h-9 px-4 py-2">Permanently delete account</button>
+                  </div>
+                </form>
+              </div>
+            </details>
+          </div>
+        </section>
+      </div>
     </div>
   </main>
 
   <footer th:replace="~{fragments/layout :: footer}"></footer>
+  <script defer="defer" th:src="@{/js/profile.js}"></script>
 </div>
 </body>
 </html>

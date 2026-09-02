@@ -12,6 +12,7 @@
     initAvailableRides();
     initCreateRide();
     initChatUnreadIndicators();
+    initExternalDashboardData();
   });
 
   function swapClasses(el, remove, add) {
@@ -46,8 +47,6 @@
   /* ---------------------------------------------------------- auth page */
   var TAB_ACTIVE = ["bg-background", "text-foreground", "shadow-sm"];
   var TAB_INACTIVE = ["text-muted-foreground"];
-  var ROLE_ACTIVE = ["border-primary", "bg-primary/10", "text-primary"];
-  var ROLE_INACTIVE = ["border-border", "bg-background", "hover:bg-secondary"];
 
   function initAuthToggle() {
     var form = document.querySelector("[data-auth-form]");
@@ -112,16 +111,6 @@
       }
     });
 
-    // Role selector (sign-up only)
-    var roleInput = form.querySelector("input[name='role']");
-    var roleButtons = form.querySelectorAll("[data-role]");
-    roleButtons.forEach(function (b) {
-      b.addEventListener("click", function () {
-        roleButtons.forEach(function (x) { swapClasses(x, ROLE_ACTIVE, ROLE_INACTIVE); });
-        swapClasses(b, ROLE_INACTIVE, ROLE_ACTIVE);
-        if (roleInput) roleInput.value = b.getAttribute("data-role");
-      });
-    });
 
     setMode(modeInput.value || "login");
   }
@@ -311,4 +300,215 @@
     });
     update();
   }
+  /* ------------------------------------------- dashboard external data */
+  function initExternalDashboardData() {
+    var weatherSlot = document.querySelector("[data-dashboard-weather]");
+    var transitSlot = document.querySelector("[data-dashboard-transit]");
+
+    if (weatherSlot) {
+      weatherSlot.__loadingMarkup = weatherSlot.innerHTML;
+      loadWeather(weatherSlot);
+    }
+    if (transitSlot) {
+      transitSlot.__loadingMarkup = transitSlot.innerHTML;
+      loadTransit(transitSlot);
+    }
+  }
+
+  function fetchJsonWithTimeout(url, timeoutMs) {
+    var controller = new AbortController();
+    var timer = window.setTimeout(function () { controller.abort(); }, timeoutMs);
+
+    return fetch(url, {
+      method: "GET",
+      headers: { "Accept": "application/json" },
+      cache: "no-store",
+      signal: controller.signal
+    }).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    }).finally(function () {
+      window.clearTimeout(timer);
+    });
+  }
+
+  function resetExternalSlot(slot) {
+    slot.setAttribute("aria-busy", "true");
+    if (slot.__loadingMarkup) slot.innerHTML = slot.__loadingMarkup;
+  }
+
+  function loadWeather(slot) {
+    resetExternalSlot(slot);
+    fetchJsonWithTimeout("/api/dashboard/weather", 5500)
+      .then(function (payload) {
+        if (!payload || !payload.available || !payload.weather) {
+          throw new Error("weather unavailable");
+        }
+        renderWeather(slot, payload.weather);
+      })
+      .catch(function () {
+        renderExternalError(slot, "Weather is temporarily unavailable.", function () {
+          loadWeather(slot);
+        });
+      });
+  }
+
+  function renderWeather(slot, weather) {
+    slot.replaceChildren();
+    slot.setAttribute("aria-busy", "false");
+
+    var variant = slot.getAttribute("data-weather-variant");
+    if (variant === "driver") {
+      var list = createElement("div", "external-weather-driver");
+      list.appendChild(weatherStat("Temperature", formatTemperature(weather.temperature)));
+      list.appendChild(weatherStat("Conditions", weather.condition || "Unknown"));
+      list.appendChild(weatherStat("Wind", formatWind(weather)));
+      slot.appendChild(list);
+    } else {
+      var row = createElement("div", "external-weather-rider");
+      row.appendChild(createElement("div", "external-weather-temperature",
+        formatTemperature(weather.temperature)));
+      var meta = createElement("p", "external-weather-meta");
+      meta.appendChild(document.createTextNode(weather.condition || "Unknown"));
+      meta.appendChild(document.createElement("br"));
+      meta.appendChild(document.createTextNode("Wind " + formatWind(weather)));
+      row.appendChild(meta);
+      slot.appendChild(row);
+    }
+    slot.appendChild(createElement("p", "external-data-freshness", "Updated recently"));
+  }
+
+  function weatherStat(label, value) {
+    var row = createElement("div", "external-weather-stat");
+    row.appendChild(createElement("span", "external-weather-label", label));
+    row.appendChild(createElement("span", "external-weather-value", value));
+    return row;
+  }
+
+  function formatTemperature(value) {
+    var number = Number(value);
+    return (Number.isFinite(number) ? Math.round(number) : "—") + "°C";
+  }
+
+  function formatWind(weather) {
+    var speed = Number(weather.windSpeed);
+    var value = Number.isFinite(speed) ? Math.round(speed) : "—";
+    return value + " km/h " + (weather.windDirection || "");
+  }
+
+  function loadTransit(slot) {
+    resetExternalSlot(slot);
+    fetchJsonWithTimeout("/api/dashboard/transit", 5500)
+      .then(function (transit) {
+        if (!transit || (transit.apiAvailable !== true && transit.alertsAvailable !== true)) {
+          throw new Error("transit unavailable");
+        }
+        renderTransit(slot, transit);
+      })
+      .catch(function () {
+        renderExternalError(slot, "Transit information is temporarily unavailable.", function () {
+          loadTransit(slot);
+        });
+      });
+  }
+
+  function renderTransit(slot, transit) {
+    slot.replaceChildren();
+    slot.setAttribute("aria-busy", "false");
+
+    var campuses = Array.isArray(transit.campuses) ? transit.campuses : [];
+    if (transit.apiAvailable !== true) {
+      slot.appendChild(createElement("p", "external-alerts-unavailable",
+        "Live bus arrivals are temporarily unavailable."));
+    } else if (campuses.length === 0) {
+      slot.appendChild(createElement("p", "external-empty-state",
+        "No buses are due at the campus stops right now."));
+    } else {
+      campuses.forEach(function (campus) {
+        var group = createElement("div", "external-campus");
+        group.appendChild(createElement("p", "external-campus-title", campus.campus || "Campus"));
+
+        var arrivals = Array.isArray(campus.arrivals) ? campus.arrivals : [];
+        if (arrivals.length === 0) {
+          group.appendChild(createElement("p", "external-campus-empty", "No buses due right now."));
+        } else {
+          var buses = createElement("div", "external-bus-list");
+          arrivals.forEach(function (bus) { buses.appendChild(busRow(bus)); });
+          group.appendChild(buses);
+        }
+        slot.appendChild(group);
+      });
+    }
+
+    renderTransitAlerts(slot, transit);
+    slot.appendChild(createElement("p", "external-data-freshness", "Live data · updated recently"));
+  }
+
+  function renderTransitAlerts(slot, transit) {
+    if (transit.alertsAvailable !== true) {
+      slot.appendChild(createElement("p", "external-alerts-unavailable",
+        "Service alerts are temporarily unavailable."));
+      return;
+    }
+
+    var alerts = Array.isArray(transit.alerts) ? transit.alerts : [];
+    if (alerts.length === 0) return;
+
+    var section = createElement("div", "external-alerts");
+    section.appendChild(createElement("p", "external-alerts-title", "Service alerts"));
+    alerts.slice(0, 3).forEach(function (alert) {
+      var item = createElement("div", "external-alert-item");
+      item.appendChild(createElement("p", "external-alert-heading", alert.title || "Transit update"));
+      if (alert.description) {
+        item.appendChild(createElement("p", "external-alert-description", alert.description));
+      }
+      section.appendChild(item);
+    });
+    slot.appendChild(section);
+  }
+
+  function busRow(bus) {
+    var row = createElement("div", "external-bus-row");
+    var left = createElement("div", "external-bus-main");
+    left.appendChild(createElement("span", "external-route-badge", bus.routeNo || "—"));
+    left.appendChild(createElement("span", "external-bus-destination", bus.destination || ""));
+
+    var time = createElement("div", "external-bus-time");
+    if (bus.expectedTime) {
+      time.appendChild(createElement("span", "external-bus-clock", bus.expectedTime));
+    }
+    var minutes = Number(bus.minutesUntil);
+    time.appendChild(createElement("span", "external-bus-countdown",
+      Number.isFinite(minutes) && minutes <= 0 ? "Due now" : "in " + Math.max(0, minutes || 0) + " min"));
+
+    row.appendChild(left);
+    row.appendChild(time);
+    return row;
+  }
+
+  function renderExternalError(slot, message, retry) {
+    slot.replaceChildren();
+    slot.setAttribute("aria-busy", "false");
+
+    var box = createElement("div", "external-data-error");
+    var copy = createElement("div", "external-data-error-copy");
+    copy.appendChild(createElement("span", "external-data-status-dot"));
+    copy.appendChild(createElement("span", "", message));
+
+    var button = createElement("button", "external-retry-button", "Try again");
+    button.type = "button";
+    button.addEventListener("click", retry);
+
+    box.appendChild(copy);
+    box.appendChild(button);
+    slot.appendChild(box);
+  }
+
+  function createElement(tag, className, text) {
+    var element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+
 })();

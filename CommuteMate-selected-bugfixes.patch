@@ -1,0 +1,794 @@
+diff --git a/src/main/java/project/group1/commutemate/account/AccountSettingsService.java b/src/main/java/project/group1/commutemate/account/AccountSettingsService.java
+index a2b37e9..80babb3 100644
+--- a/src/main/java/project/group1/commutemate/account/AccountSettingsService.java
++++ b/src/main/java/project/group1/commutemate/account/AccountSettingsService.java
+@@ -205,15 +205,31 @@ public class AccountSettingsService {
+         for (Ride ride : rideRepository.findByDriverEmailIgnoreCase(email)) {
+             boolean completed = ride.getRequests().stream()
+                     .anyMatch(request -> request.getStatus() == RequestStatus.COMPLETED);
+-            if (completed) {
+-                ride.setDriverEmail(tombstone);
+-                ride.setDriver("Deleted member");
+-                ride.setDriverInitials("DM");
+-                ride.setCar("Vehicle unavailable");
+-                rideRepository.save(ride);
+-            } else {
++            if (!completed) {
+                 rideRepository.delete(ride);
++                continue;
+             }
++
++            // Keep only immutable completed history. Any pending/confirmed/boarding
++            // request would otherwise leave a live trip pointing at a deleted driver.
++            // Removing from the managed collection uses Ride's orphanRemoval=true.
++            for (RideRequest request : List.copyOf(ride.getRequests())) {
++                if (request.getStatus() == RequestStatus.COMPLETED) {
++                    continue;
++                }
++                if ((request.getStatus() == RequestStatus.CONFIRMED
++                        || request.getStatus() == RequestStatus.BOARDING_CONFIRMED)
++                        && ride.getSeatsTaken() > 0) {
++                    ride.releaseSeat();
++                }
++                ride.getRequests().remove(request);
++            }
++
++            ride.setDriverEmail(tombstone);
++            ride.setDriver("Deleted member");
++            ride.setDriverInitials("DM");
++            ride.setCar("Vehicle unavailable");
++            rideRepository.save(ride);
+         }
+     }
+ 
+diff --git a/src/main/java/project/group1/commutemate/account/RegisterController.java b/src/main/java/project/group1/commutemate/account/RegisterController.java
+index 0be86d9..152d309 100644
+--- a/src/main/java/project/group1/commutemate/account/RegisterController.java
++++ b/src/main/java/project/group1/commutemate/account/RegisterController.java
+@@ -5,6 +5,7 @@ import java.util.Locale;
+ import java.util.Map;
+ 
+ import jakarta.validation.Valid;
++import org.springframework.dao.DataIntegrityViolationException;
+ import org.springframework.security.crypto.password.PasswordEncoder;
+ import org.springframework.stereotype.Controller;
+ import org.springframework.ui.Model;
+@@ -39,14 +40,7 @@ public class RegisterController {
+         }
+ 
+         if (bindingResult.hasErrors()) {
+-            // Re-render the shared auth page in sign-up mode with the first problem shown
+-            model.addAttribute("authenticated", false);
+-            model.addAttribute("mode", "signup");
+-            model.addAttribute("error", bindingResult.getAllErrors().get(0).getDefaultMessage());
+-            model.addAttribute("fullName", registerRequest.getFullName());
+-            model.addAttribute("email", registerRequest.getEmail());
+-            model.addAttribute("fieldErrors", fieldErrors(bindingResult));
+-            return "auth";
++            return renderSignupWithErrors(registerRequest, bindingResult, model);
+         }
+ 
+         User user = new User();
+@@ -57,11 +51,37 @@ public class RegisterController {
+         // profile upgrade so registration stays simple and reversible in UX.
+         user.setRole(Role.RIDER);
+ 
+-        userRepository.save(user);
++        try {
++            userRepository.save(user);
++        } catch (DataIntegrityViolationException ex) {
++            // The pre-check above is UX only. The database unique constraint is
++            // the real concurrency guard, so translate a simultaneous duplicate
++            // registration into the same friendly field error instead of a 500.
++            if (userRepository.findByEmailIgnoreCase(email).isPresent()) {
++                bindingResult.rejectValue(
++                        "email", "duplicate", "An account with this email already exists");
++            } else {
++                bindingResult.reject(
++                        "registration", "We couldn't create your account. Please try again.");
++            }
++            return renderSignupWithErrors(registerRequest, bindingResult, model);
++        }
+ 
+         return "redirect:/auth?mode=login&registered";
+     }
+ 
++    private String renderSignupWithErrors(RegisterRequest registerRequest,
++                                          BindingResult bindingResult,
++                                          Model model) {
++        model.addAttribute("authenticated", false);
++        model.addAttribute("mode", "signup");
++        model.addAttribute("error", bindingResult.getAllErrors().get(0).getDefaultMessage());
++        model.addAttribute("fullName", registerRequest.getFullName());
++        model.addAttribute("email", registerRequest.getEmail());
++        model.addAttribute("fieldErrors", fieldErrors(bindingResult));
++        return "auth";
++    }
++
+     private Map<String, String> fieldErrors(BindingResult bindingResult) {
+         Map<String, String> errors = new LinkedHashMap<>();
+         for (FieldError error : bindingResult.getFieldErrors()) {
+diff --git a/src/main/java/project/group1/commutemate/chat/RideChatService.java b/src/main/java/project/group1/commutemate/chat/RideChatService.java
+index 60ff07c..5f5a68e 100644
+--- a/src/main/java/project/group1/commutemate/chat/RideChatService.java
++++ b/src/main/java/project/group1/commutemate/chat/RideChatService.java
+@@ -166,13 +166,19 @@ public class RideChatService {
+             return;
+         }
+ 
++        // A row-level lock on a missing read-state cannot prevent two tabs from
++        // both inserting it. Lock the existing parent ride first, then check/create.
++        // This serializes read-state creation for a ride without relying on catching
++        // a unique-constraint failure in an already rollback-only transaction.
++        Ride lockedRide = rideRepository.findByIdForUpdate(ride.getId())
++                .orElseThrow(() -> new RideChatNotFoundException("Ride not found."));
+         String readerEmail = normalizeEmail(member.getEmail());
+         RideChatReadState readState = readStateRepository
+-                .findByRide_IdAndReaderEmailIgnoreCase(ride.getId(), readerEmail)
++                .findByRide_IdAndReaderEmailIgnoreCase(lockedRide.getId(), readerEmail)
+                 .orElseGet(() -> {
+                     RideChatReadState created =
+-                            new RideChatReadState(ride, readerEmail, 0L);
+-                    ride.addChatReadState(created);
++                            new RideChatReadState(lockedRide, readerEmail, 0L);
++                    lockedRide.addChatReadState(created);
+                     return created;
+                 });
+         readState.markReadThrough(newestMessageId);
+diff --git a/src/main/java/project/group1/commutemate/notification/NotificationService.java b/src/main/java/project/group1/commutemate/notification/NotificationService.java
+index ad8ada4..53ec875 100644
+--- a/src/main/java/project/group1/commutemate/notification/NotificationService.java
++++ b/src/main/java/project/group1/commutemate/notification/NotificationService.java
+@@ -3,13 +3,12 @@ package project.group1.commutemate.notification;
+ import java.util.List;
+ import java.util.Optional;
+ 
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.dao.DataAccessException;
+ import org.springframework.stereotype.Service;
+ import org.springframework.transaction.annotation.Transactional;
+ 
+-import project.group1.commutemate.notification.Notification;
+-import project.group1.commutemate.notification.NotificationRepository;
+-import project.group1.commutemate.riderequest.RideCoordinationService;
+-import project.group1.commutemate.riderequest.RideRequestController;
+ 
+ /**
+  * Creates and reads in-app notifications. Deliberately separate
+@@ -22,19 +21,27 @@ import project.group1.commutemate.riderequest.RideRequestController;
+ @Service
+ public class NotificationService {
+ 
++    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
++
+     private final NotificationRepository notificationRepository;
+ 
+     public NotificationService(NotificationRepository notificationRepository) {
+         this.notificationRepository = notificationRepository;
+     }
+ 
+-    @Transactional
+     public void notify(String recipientEmail, String message, Long relatedRideId) {
+         if (recipientEmail == null || recipientEmail.isBlank()) {
+             return; // nothing to notify — fail quietly, this is a side effect, not core logic
+         }
+-        notificationRepository.save(
+-                new Notification(recipientEmail.trim().toLowerCase(), message, relatedRideId));
++        try {
++            // Repository transaction is intentionally the boundary here. saveAndFlush
++            // makes any DB failure happen inside this try/catch instead of later during
++            // transaction commit after a successful ride action has already completed.
++            notificationRepository.saveAndFlush(
++                    new Notification(recipientEmail.trim().toLowerCase(), message, relatedRideId));
++        } catch (DataAccessException ex) {
++            log.warn("Could not persist in-app notification for ride {}", relatedRideId, ex);
++        }
+     }
+ 
+     public List<Notification> findForUser(String email) {
+diff --git a/src/main/java/project/group1/commutemate/riderequest/RideCoordinationService.java b/src/main/java/project/group1/commutemate/riderequest/RideCoordinationService.java
+index 3239104..5dd969a 100644
+--- a/src/main/java/project/group1/commutemate/riderequest/RideCoordinationService.java
++++ b/src/main/java/project/group1/commutemate/riderequest/RideCoordinationService.java
+@@ -74,8 +74,9 @@ public class RideCoordinationService {
+     @Transactional
+     public RideRequest confirmRequest(Long requestId, Profile driver) {
+         requireDriverCapability(driver);
+-        RideRequest request = lockedRequest(requestId);
+-        Ride ride = lockedRide(request.getRide().getId());
++        LockedRequest locked = lockedRideThenRequest(requestId);
++        Ride ride = locked.ride();
++        RideRequest request = locked.request();
+ 
+         requireRideOwner(ride, driver, "manage this request");
+         requireUpcomingRide(ride);
+@@ -94,8 +95,9 @@ public class RideCoordinationService {
+     @Transactional
+     public RideRequest rejectRequest(Long requestId, Profile driver) {
+         requireDriverCapability(driver);
+-        RideRequest request = lockedRequest(requestId);
+-        Ride ride = lockedRide(request.getRide().getId());
++        LockedRequest locked = lockedRideThenRequest(requestId);
++        Ride ride = locked.ride();
++        RideRequest request = locked.request();
+ 
+         requireRideOwner(ride, driver, "manage this request");
+         requireUpcomingRide(ride);
+@@ -109,7 +111,9 @@ public class RideCoordinationService {
+     public RideRequest cancelRequest(Long requestId, Profile rider) {
+         requireRiderCapability(rider, "Your account cannot cancel rider requests.");
+ 
+-        RideRequest request = lockedRequest(requestId);
++        LockedRequest locked = lockedRideThenRequest(requestId);
++        Ride ride = locked.ride();
++        RideRequest request = locked.request();
+         if (!request.getRiderEmail().equalsIgnoreCase(rider.getEmail())) {
+             throw new RideOperationException("You can only cancel your own request.");
+         }
+@@ -118,7 +122,6 @@ public class RideCoordinationService {
+             throw new RideOperationException("Only pending or confirmed requests can be cancelled.");
+         }
+ 
+-        Ride ride = lockedRide(request.getRide().getId());
+         requireUpcomingRide(ride);
+ 
+         if (request.getStatus() == RequestStatus.CONFIRMED) {
+@@ -152,8 +155,9 @@ public class RideCoordinationService {
+     @Transactional
+     public RideRequest confirmBoarding(Long requestId, Profile rider) {
+         requireRiderCapability(rider);
+-        RideRequest request = lockedRequest(requestId);
+-        Ride ride = request.getRide();
++        LockedRequest locked = lockedRideThenRequest(requestId);
++        Ride ride = locked.ride();
++        RideRequest request = locked.request();
+ 
+         if (!request.getRiderEmail().equalsIgnoreCase(rider.getEmail())) {
+             throw new RideOperationException("Only the rider on this request can confirm boarding.");
+@@ -265,6 +269,22 @@ public class RideCoordinationService {
+         return requestRepository.findByRideIdAndRiderEmailIgnoreCase(rideId, riderEmail);
+     }
+ 
++    // Every operation that needs both rows acquires them in the same order.
++    // The first lookup does not lock anything; ride_id is immutable for a request.
++    private LockedRequest lockedRideThenRequest(Long requestId) {
++        Long rideId = requestRepository.findRideIdById(requestId)
++                .orElseThrow(() -> new RideOperationException("Ride request not found."));
++        Ride ride = lockedRide(rideId);
++        RideRequest request = lockedRequest(requestId);
++        if (request.getRide() == null || !rideId.equals(request.getRide().getId())) {
++            throw new RideOperationException("Ride request changed while it was being processed.");
++        }
++        return new LockedRequest(ride, request);
++    }
++
++    private record LockedRequest(Ride ride, RideRequest request) {
++    }
++
+     // Locks a ride for update and returns it
+     private Ride lockedRide(Long rideId) {
+         return rideRepository.findByIdForUpdate(rideId)
+diff --git a/src/main/java/project/group1/commutemate/riderequest/RideRequestRepository.java b/src/main/java/project/group1/commutemate/riderequest/RideRequestRepository.java
+index 4bcd88f..d9c31ae 100644
+--- a/src/main/java/project/group1/commutemate/riderequest/RideRequestRepository.java
++++ b/src/main/java/project/group1/commutemate/riderequest/RideRequestRepository.java
+@@ -51,6 +51,11 @@ public interface RideRequestRepository extends JpaRepository<RideRequest, Long>
+     @Query("select request from RideRequest request where request.id = :id")
+     Optional<RideRequest> findByIdWithRide(@Param("id") Long id);
+ 
++    // Reads only the immutable parent id so service methods can always lock
++    // ride -> request in the same order and avoid cyclic DB waits.
++    @Query("select request.ride.id from RideRequest request where request.id = :id")
++    Optional<Long> findRideIdById(@Param("id") Long id);
++
+     // Finds a ride request by its id and locks it
+     @Lock(LockModeType.PESSIMISTIC_WRITE)
+     @Query("select request from RideRequest request join fetch request.ride where request.id = :id")
+diff --git a/src/main/java/project/group1/commutemate/web/AuthenticatedController.java b/src/main/java/project/group1/commutemate/web/AuthenticatedController.java
+index 9ebc5d1..ba84f0c 100644
+--- a/src/main/java/project/group1/commutemate/web/AuthenticatedController.java
++++ b/src/main/java/project/group1/commutemate/web/AuthenticatedController.java
+@@ -3,6 +3,8 @@ package project.group1.commutemate.web;
+ import org.springframework.web.bind.WebDataBinder;
+ import org.springframework.web.bind.annotation.InitBinder;
+ import org.springframework.web.bind.annotation.ModelAttribute;
++import org.springframework.web.context.request.RequestAttributes;
++import org.springframework.web.context.request.RequestContextHolder;
+ 
+ import project.group1.commutemate.account.Profile;
+ import project.group1.commutemate.account.CurrentUserService;
+@@ -17,6 +19,9 @@ import project.group1.commutemate.notification.NotificationService;
+  */
+ public abstract class AuthenticatedController {
+ 
++    private static final String CURRENT_PROFILE_REQUEST_KEY =
++            AuthenticatedController.class.getName() + ".currentProfile";
++
+     private final CurrentUserService currentUserService;
+     private final NotificationService notificationService;
+ 
+@@ -37,9 +42,23 @@ public abstract class AuthenticatedController {
+     }
+ 
+     protected final Profile requireCurrentProfile() {
+-        return currentUserService.currentProfile()
++        RequestAttributes requestAttributes = RequestContextHolder.getRequestAttributes();
++        if (requestAttributes != null) {
++            Object cached = requestAttributes.getAttribute(
++                    CURRENT_PROFILE_REQUEST_KEY, RequestAttributes.SCOPE_REQUEST);
++            if (cached instanceof Profile profile) {
++                return profile;
++            }
++        }
++
++        Profile profile = currentUserService.currentProfile()
+                 .orElseThrow(() ->
+                         new IllegalStateException("No signed-in member on a protected page"));
++        if (requestAttributes != null) {
++            requestAttributes.setAttribute(
++                    CURRENT_PROFILE_REQUEST_KEY, profile, RequestAttributes.SCOPE_REQUEST);
++        }
++        return profile;
+     }
+ 
+     @ModelAttribute("profile")
+@@ -52,6 +71,6 @@ public abstract class AuthenticatedController {
+     // controller to remember to add it individually.
+     @ModelAttribute("unreadNotificationCount")
+     public long unreadNotificationCount() {
+-        return notificationService.unreadCountFor(currentProfile().getEmail());
++        return notificationService.unreadCountFor(requireCurrentProfile().getEmail());
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/main/resources/static/css/commutemate.css b/src/main/resources/static/css/commutemate.css
+index 3e9b4f0..f8ec539 100644
+--- a/src/main/resources/static/css/commutemate.css
++++ b/src/main/resources/static/css/commutemate.css
+@@ -1678,6 +1678,12 @@
+ .external-weather-label{color:var(--muted-foreground)}
+ .external-weather-value{font-weight:500;color:var(--foreground);text-align:right}
+ .external-data-freshness{margin-top:.65rem;font-size:.68rem;line-height:1rem;color:var(--muted-foreground)}
++.external-alerts{margin-top:.85rem;border-top:1px solid var(--border);padding-top:.75rem}
++.external-alerts-title{font-size:.75rem;line-height:1rem;font-weight:600;color:var(--foreground)}
++.external-alert-item{margin-top:.45rem;border-radius:.65rem;background:color-mix(in oklab,var(--muted) 55%,transparent);padding:.55rem .65rem}
++.external-alert-heading{font-size:.75rem;line-height:1rem;font-weight:600;color:var(--foreground)}
++.external-alert-description{margin-top:.15rem;font-size:.72rem;line-height:1rem;color:var(--muted-foreground)}
++.external-alerts-unavailable{margin-top:.75rem;border-top:1px solid var(--border);padding-top:.65rem;font-size:.72rem;line-height:1rem;color:var(--muted-foreground)}
+ .external-campus+.external-campus{margin-top:.8rem}
+ .external-campus-title{font-size:.75rem;line-height:1rem;font-weight:500;color:var(--muted-foreground)}
+ .external-campus-empty,.external-empty-state{margin-top:.3rem;font-size:.75rem;line-height:1rem;color:var(--muted-foreground)}
+diff --git a/src/main/resources/static/js/commutemate.js b/src/main/resources/static/js/commutemate.js
+index 370170f..f7e73eb 100644
+--- a/src/main/resources/static/js/commutemate.js
++++ b/src/main/resources/static/js/commutemate.js
+@@ -400,7 +400,7 @@
+     resetExternalSlot(slot);
+     fetchJsonWithTimeout("/api/dashboard/transit", 5500)
+       .then(function (transit) {
+-        if (!transit || transit.apiAvailable !== true) {
++        if (!transit || (transit.apiAvailable !== true && transit.alertsAvailable !== true)) {
+           throw new Error("transit unavailable");
+         }
+         renderTransit(slot, transit);
+@@ -417,7 +417,10 @@
+     slot.setAttribute("aria-busy", "false");
+ 
+     var campuses = Array.isArray(transit.campuses) ? transit.campuses : [];
+-    if (campuses.length === 0) {
++    if (transit.apiAvailable !== true) {
++      slot.appendChild(createElement("p", "external-alerts-unavailable",
++        "Live bus arrivals are temporarily unavailable."));
++    } else if (campuses.length === 0) {
+       slot.appendChild(createElement("p", "external-empty-state",
+         "No buses are due at the campus stops right now."));
+     } else {
+@@ -436,9 +439,34 @@
+         slot.appendChild(group);
+       });
+     }
++
++    renderTransitAlerts(slot, transit);
+     slot.appendChild(createElement("p", "external-data-freshness", "Live data · updated recently"));
+   }
+ 
++  function renderTransitAlerts(slot, transit) {
++    if (transit.alertsAvailable !== true) {
++      slot.appendChild(createElement("p", "external-alerts-unavailable",
++        "Service alerts are temporarily unavailable."));
++      return;
++    }
++
++    var alerts = Array.isArray(transit.alerts) ? transit.alerts : [];
++    if (alerts.length === 0) return;
++
++    var section = createElement("div", "external-alerts");
++    section.appendChild(createElement("p", "external-alerts-title", "Service alerts"));
++    alerts.slice(0, 3).forEach(function (alert) {
++      var item = createElement("div", "external-alert-item");
++      item.appendChild(createElement("p", "external-alert-heading", alert.title || "Transit update"));
++      if (alert.description) {
++        item.appendChild(createElement("p", "external-alert-description", alert.description));
++      }
++      section.appendChild(item);
++    });
++    slot.appendChild(section);
++  }
++
+   function busRow(bus) {
+     var row = createElement("div", "external-bus-row");
+     var left = createElement("div", "external-bus-main");
+diff --git a/src/main/resources/static/js/profile.js b/src/main/resources/static/js/profile.js
+index 3e183e6..64a27eb 100644
+--- a/src/main/resources/static/js/profile.js
++++ b/src/main/resources/static/js/profile.js
+@@ -45,16 +45,23 @@ document.addEventListener("DOMContentLoaded", () => {
+   const localPreview = document.querySelector("[data-avatar-local-preview]");
+   const serverPreview = document.querySelector("[data-avatar-preview]");
+   const fallback = document.querySelector("[data-avatar-fallback]");
++  let avatarPreviewUrl = null;
+   if (avatarInput && avatarSubmit) {
+     avatarInput.addEventListener("change", () => {
+       const file = avatarInput.files && avatarInput.files[0];
+       if (!file) {
+         avatarSubmit.classList.add("hidden");
++        if (avatarPreviewUrl) {
++          URL.revokeObjectURL(avatarPreviewUrl);
++          avatarPreviewUrl = null;
++        }
+         return;
+       }
+       avatarSubmit.classList.remove("hidden");
+       if (localPreview) {
+-        localPreview.src = URL.createObjectURL(file);
++        if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
++        avatarPreviewUrl = URL.createObjectURL(file);
++        localPreview.src = avatarPreviewUrl;
+         localPreview.classList.remove("hidden");
+         if (serverPreview) serverPreview.classList.add("hidden");
+         if (fallback) fallback.classList.add("hidden");
+@@ -62,6 +69,13 @@ document.addEventListener("DOMContentLoaded", () => {
+     });
+   }
+ 
++  window.addEventListener("pagehide", () => {
++    if (avatarPreviewUrl) {
++      URL.revokeObjectURL(avatarPreviewUrl);
++      avatarPreviewUrl = null;
++    }
++  });
++
+   function setRule(name, passed) {
+     const rule = document.querySelector(`[data-password-rule="${name}"]`);
+     if (!rule) return;
+diff --git a/src/test/java/project/group1/commutemate/account/AccountSettingsServiceTest.java b/src/test/java/project/group1/commutemate/account/AccountSettingsServiceTest.java
+index da4abfd..7e165cf 100644
+--- a/src/test/java/project/group1/commutemate/account/AccountSettingsServiceTest.java
++++ b/src/test/java/project/group1/commutemate/account/AccountSettingsServiceTest.java
+@@ -188,6 +188,39 @@ class AccountSettingsServiceTest {
+         verify(userRepository).delete(user);
+     }
+ 
++    @Test
++    void deletingDriverKeepsCompletedHistoryButRemovesActiveRequestsFromRetainedRide() {
++        user.setRole(Role.DRIVER);
++        when(passwordEncoder.matches("secret", "encoded")).thenReturn(true);
++        when(messageRepository.findBySenderEmailIgnoreCase(EMAIL)).thenReturn(List.of());
++
++        Ride ride = new Ride(EMAIL, "Riley Rider", "RR", "Metrotown", "SFU Burnaby",
++                LocalDateTime.of(2026, 8, 1, 8, 0), 3, 2, 5, 29, 79,
++                "2022 Toyota Corolla", 5.0, null);
++        RideRequest completed = new RideRequest(ride, "done@sfu.ca", "Done Rider");
++        completed.setStatus(RequestStatus.COMPLETED);
++        RideRequest confirmed = new RideRequest(ride, "active@sfu.ca", "Active Rider");
++        confirmed.setStatus(RequestStatus.CONFIRMED);
++        RideRequest pending = new RideRequest(ride, "pending@sfu.ca", "Pending Rider");
++        ride.getRequests().add(completed);
++        ride.getRequests().add(confirmed);
++        ride.getRequests().add(pending);
++        when(rideRepository.findByDriverEmailIgnoreCase(EMAIL)).thenReturn(List.of(ride));
++
++        DeleteAccountRequest request = new DeleteAccountRequest();
++        request.setCurrentPassword("secret");
++        request.setConfirmation("DELETE");
++
++        service.deleteAccount(EMAIL, request);
++
++        assertEquals(List.of(completed), ride.getRequests());
++        assertEquals(1, ride.getSeatsTaken());
++        assertEquals("Deleted member", ride.getDriver());
++        verify(rideRepository).save(ride);
++        verify(rideRepository, never()).delete(ride);
++        verify(userRepository).delete(user);
++    }
++
+     @Test
+     void validPngAvatarIsStored() {
+         byte[] png = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01};
+diff --git a/src/test/java/project/group1/commutemate/account/RegisterFormValidationViewTest.java b/src/test/java/project/group1/commutemate/account/RegisterFormValidationViewTest.java
+index 99df5f5..641b2c1 100644
+--- a/src/test/java/project/group1/commutemate/account/RegisterFormValidationViewTest.java
++++ b/src/test/java/project/group1/commutemate/account/RegisterFormValidationViewTest.java
+@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
+ import static org.junit.jupiter.api.Assertions.assertFalse;
+ import static org.junit.jupiter.api.Assertions.assertTrue;
+ import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.Mockito.doThrow;
+ import static org.mockito.Mockito.never;
+ import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.when;
+@@ -20,6 +21,7 @@ import org.mockito.ArgumentCaptor;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
++import org.springframework.dao.DataIntegrityViolationException;
+ import org.springframework.security.crypto.password.PasswordEncoder;
+ import org.springframework.test.context.bean.override.mockito.MockitoBean;
+ import org.springframework.test.web.servlet.MockMvc;
+@@ -61,6 +63,28 @@ class RegisterFormValidationViewTest {
+         verify(userRepository, never()).save(any(User.class));
+     }
+ 
++    @Test
++    void simultaneousDuplicateRegistrationReturnsFriendlyEmailErrorInsteadOf500() throws Exception {
++        User alreadyCreated = new User();
++        alreadyCreated.setEmail("alex@sfu.ca");
++        when(userRepository.findByEmailIgnoreCase("alex@sfu.ca"))
++                .thenReturn(Optional.empty(), Optional.of(alreadyCreated));
++        when(passwordEncoder.encode("Password123")).thenReturn("encoded");
++        doThrow(new DataIntegrityViolationException("duplicate email"))
++                .when(userRepository).save(any(User.class));
++
++        mockMvc.perform(post("/register")
++                        .param("fullName", "Alex Chen")
++                        .param("email", "alex@sfu.ca")
++                        .param("password", "Password123"))
++                .andExpect(status().isOk())
++                .andExpect(view().name("auth"))
++                .andExpect(model().attribute("mode", "signup"))
++                .andExpect(model().attribute("fieldErrors",
++                        org.hamcrest.Matchers.hasEntry(
++                                "email", "An account with this email already exists")));
++    }
++
+     @Test
+     void validRegistrationAlwaysCreatesRiderEvenIfRoleParameterIsForged() throws Exception {
+         when(userRepository.findByEmailIgnoreCase("alex@sfu.ca")).thenReturn(Optional.empty());
+diff --git a/src/test/java/project/group1/commutemate/chat/RideChatServiceTest.java b/src/test/java/project/group1/commutemate/chat/RideChatServiceTest.java
+index f2b2caa..47457f9 100644
+--- a/src/test/java/project/group1/commutemate/chat/RideChatServiceTest.java
++++ b/src/test/java/project/group1/commutemate/chat/RideChatServiceTest.java
+@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
+ import static org.junit.jupiter.api.Assertions.assertThrows;
+ import static org.junit.jupiter.api.Assertions.assertTrue;
+ import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.Mockito.inOrder;
++import static org.mockito.Mockito.lenient;
+ import static org.mockito.Mockito.never;
+ import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.verifyNoInteractions;
+@@ -22,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.junit.jupiter.api.extension.ExtendWith;
+ import org.mockito.ArgumentCaptor;
++import org.mockito.InOrder;
+ import org.mockito.Mock;
+ import org.mockito.junit.jupiter.MockitoExtension;
+ 
+@@ -78,6 +81,7 @@ class RideChatServiceTest {
+                 LocalDateTime.now(CLOCK).plusDays(1), 3, 1, 4, 20, 80,
+                 "Test car", 5.0, null);
+         ride.setId(10L);
++        lenient().when(rideRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(ride));
+         driver = new Profile("driver@sfu.ca", "Demo Driver", Role.DRIVER, 0, 0);
+         rider = new Profile("rider@sfu.ca", "Demo Rider", Role.RIDER, 0, 0);
+     }
+@@ -388,6 +392,11 @@ class RideChatServiceTest {
+ 
+         service.openChat(10L, driver);
+ 
++        InOrder order = inOrder(rideRepository, readStateRepository);
++        order.verify(rideRepository).findByIdForUpdate(10L);
++        order.verify(readStateRepository)
++                .findByRide_IdAndReaderEmailIgnoreCase(10L, "driver@sfu.ca");
++
+         ArgumentCaptor<RideChatReadState> state =
+                 ArgumentCaptor.forClass(RideChatReadState.class);
+         verify(readStateRepository).save(state.capture());
+diff --git a/src/test/java/project/group1/commutemate/notification/NotificationServiceTest.java b/src/test/java/project/group1/commutemate/notification/NotificationServiceTest.java
+index 724c8bd..af279bc 100644
+--- a/src/test/java/project/group1/commutemate/notification/NotificationServiceTest.java
++++ b/src/test/java/project/group1/commutemate/notification/NotificationServiceTest.java
+@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
+ import static org.junit.jupiter.api.Assertions.assertTrue;
+ import static org.mockito.ArgumentMatchers.any;
+ import static org.mockito.Mockito.times;
++import static org.mockito.Mockito.doThrow;
+ import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.when;
+ 
+@@ -12,6 +13,7 @@ import java.util.List;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.junit.jupiter.api.extension.ExtendWith;
++import org.springframework.dao.DataIntegrityViolationException;
+ import org.mockito.Mock;
+ import org.mockito.junit.jupiter.MockitoExtension;
+ 
+@@ -35,7 +37,7 @@ class NotificationServiceTest {
+     void notify_savesWithLowercasedEmail() {
+         service.notify("Rider@SFU.ca", "Test message", 5L);
+ 
+-        verify(notificationRepository).save(any(Notification.class));
++        verify(notificationRepository).saveAndFlush(any(Notification.class));
+     }
+ 
+     @Test
+@@ -43,7 +45,17 @@ class NotificationServiceTest {
+         service.notify("", "Test message", 5L);
+         service.notify(null, "Test message", 5L);
+ 
+-        verify(notificationRepository, times(0)).save(any());
++        verify(notificationRepository, times(0)).saveAndFlush(any());
++    }
++
++    @Test
++    void notify_doesNotPropagateDatabaseFailureAfterCoreActionSucceeded() {
++        doThrow(new DataIntegrityViolationException("notification write failed"))
++                .when(notificationRepository).saveAndFlush(any(Notification.class));
++
++        service.notify("rider@sfu.ca", "Test message", 5L);
++
++        verify(notificationRepository).saveAndFlush(any(Notification.class));
+     }
+ 
+     @Test
+diff --git a/src/test/java/project/group1/commutemate/riderequest/RideCoordinationServiceTest.java b/src/test/java/project/group1/commutemate/riderequest/RideCoordinationServiceTest.java
+index 3b4f7f4..8486254 100644
+--- a/src/test/java/project/group1/commutemate/riderequest/RideCoordinationServiceTest.java
++++ b/src/test/java/project/group1/commutemate/riderequest/RideCoordinationServiceTest.java
+@@ -3,6 +3,9 @@ package project.group1.commutemate.riderequest;
+ import static org.junit.jupiter.api.Assertions.assertEquals;
+ import static org.junit.jupiter.api.Assertions.assertThrows;
+ import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyLong;
++import static org.mockito.Mockito.inOrder;
++import static org.mockito.Mockito.lenient;
+ import static org.mockito.Mockito.never;
+ import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.verifyNoInteractions;
+@@ -17,6 +20,7 @@ import java.util.Optional;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.InOrder;
+ import org.mockito.Mock;
+ import org.mockito.junit.jupiter.MockitoExtension;
+ 
+@@ -54,6 +58,8 @@ class RideCoordinationServiceTest {
+                 "Test car", 5.0, null);
+         ride.setId(10L);
+         rider = new Profile("rider@sfu.ca", "Demo Rider", Role.RIDER, 0, 0);
++        lenient().when(requestRepository.findRideIdById(anyLong())).thenReturn(Optional.of(10L));
++        lenient().when(rideRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(ride));
+     }
+ 
+     @Test
+@@ -175,6 +181,21 @@ class RideCoordinationServiceTest {
+         verify(rideRepository).save(ride);
+     }
+ 
++    @Test
++    void requestMutationsLockRideBeforeRequestToAvoidDeadlocks() {
++        RideRequest request = request(20L);
++        when(requestRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(request));
++        when(requestRepository.save(request)).thenReturn(request);
++        when(rideRepository.save(ride)).thenReturn(ride);
++
++        service.confirmRequest(20L, driver("driver@sfu.ca"));
++
++        InOrder order = inOrder(requestRepository, rideRepository);
++        order.verify(requestRepository).findRideIdById(20L);
++        order.verify(rideRepository).findByIdForUpdate(10L);
++        order.verify(requestRepository).findByIdForUpdate(20L);
++    }
++
+     @Test
+     void confirmRequestRejectsNonOwner() {
+         RideRequest request = request(20L);
+diff --git a/src/test/java/project/group1/commutemate/web/DashboardClientScriptTest.java b/src/test/java/project/group1/commutemate/web/DashboardClientScriptTest.java
+new file mode 100644
+index 0000000..024e8ac
+--- /dev/null
++++ b/src/test/java/project/group1/commutemate/web/DashboardClientScriptTest.java
+@@ -0,0 +1,39 @@
++package project.group1.commutemate.web;
++
++import static org.junit.jupiter.api.Assertions.assertNotNull;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import java.io.InputStream;
++import java.nio.charset.StandardCharsets;
++
++import org.junit.jupiter.api.Test;
++
++class DashboardClientScriptTest {
++
++    @Test
++    void transitRendererConsumesServiceAlertsReturnedByBackend() throws Exception {
++        String script = resource("static/js/commutemate.js");
++
++        assertTrue(script.contains("renderTransitAlerts(slot, transit)"));
++        assertTrue(script.contains("transit.alertsAvailable"));
++        assertTrue(script.contains("transit.alerts"));
++        assertTrue(script.contains("transit.apiAvailable !== true && transit.alertsAvailable !== true"));
++        assertTrue(script.contains("Service alerts"));
++    }
++
++    @Test
++    void avatarPreviewRevokesTemporaryObjectUrls() throws Exception {
++        String script = resource("static/js/profile.js");
++
++        assertTrue(script.contains("URL.createObjectURL(file)"));
++        assertTrue(script.contains("URL.revokeObjectURL(avatarPreviewUrl)"));
++        assertTrue(script.contains("pagehide"));
++    }
++
++    private String resource(String path) throws Exception {
++        try (InputStream stream = getClass().getClassLoader().getResourceAsStream(path)) {
++            assertNotNull(stream);
++            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
++        }
++    }
++}
+diff --git a/src/test/java/project/group1/commutemate/web/DashboardTransitViewTest.java b/src/test/java/project/group1/commutemate/web/DashboardTransitViewTest.java
+index 1b12cf5..94dd7ff 100644
+--- a/src/test/java/project/group1/commutemate/web/DashboardTransitViewTest.java
++++ b/src/test/java/project/group1/commutemate/web/DashboardTransitViewTest.java
+@@ -2,6 +2,8 @@ package project.group1.commutemate.web;
+ 
+ import static org.hamcrest.Matchers.containsString;
+ import static org.hamcrest.Matchers.nullValue;
++import static org.mockito.Mockito.times;
++import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.verifyNoInteractions;
+ import static org.mockito.Mockito.when;
+ import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+@@ -26,6 +28,7 @@ import project.group1.commutemate.account.Profile;
+ import project.group1.commutemate.account.Role;
+ import project.group1.commutemate.transit.BusArrival;
+ import project.group1.commutemate.transit.CampusDepartures;
++import project.group1.commutemate.transit.ServiceAlert;
+ import project.group1.commutemate.transit.TransitInfo;
+ import project.group1.commutemate.transit.TransitService;
+ import project.group1.commutemate.weather.Weather;
+@@ -64,6 +67,7 @@ class DashboardTransitViewTest {
+                 .andExpect(content().string(containsString("Loading live transit information")));
+ 
+         verifyNoInteractions(transitService, weatherService);
++        verify(currentUserService, times(1)).currentProfile();
+     }
+ 
+     @Test
+@@ -73,7 +77,7 @@ class DashboardTransitViewTest {
+                 List.of(new CampusDepartures("SFU Burnaby",
+                         List.of(new BusArrival("145", "Production Way", 7, "9:07pm")))),
+                 true,
+-                List.of()));
++                List.of(new ServiceAlert("145 detour", "Use Bay 3 until 10 PM."))));
+ 
+         mockMvc.perform(get("/api/dashboard/transit")
+                         .with(user("rider@sfu.ca").roles("RIDER")))
+@@ -81,7 +85,9 @@ class DashboardTransitViewTest {
+                 .andExpect(jsonPath("$.apiAvailable").value(true))
+                 .andExpect(jsonPath("$.campuses[0].campus").value("SFU Burnaby"))
+                 .andExpect(jsonPath("$.campuses[0].arrivals[0].routeNo").value("145"))
+-                .andExpect(jsonPath("$.campuses[0].arrivals[0].minutesUntil").value(7));
++                .andExpect(jsonPath("$.campuses[0].arrivals[0].minutesUntil").value(7))
++                .andExpect(jsonPath("$.alertsAvailable").value(true))
++                .andExpect(jsonPath("$.alerts[0].title").value("145 detour"));
+     }
+ 
+     @Test

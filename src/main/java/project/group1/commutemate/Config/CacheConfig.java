@@ -1,4 +1,4 @@
-package project.group1.commutemate.Config;
+package project.group1.commutemate.config;
 
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Configuration;

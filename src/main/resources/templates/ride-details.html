@@ -16,8 +16,10 @@
       <section class="lg:col-span-2 rounded-2xl border border-border bg-card p-6 card-lift">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="flex items-center gap-3">
-            <div class="grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground text-sm font-semibold"
-                 th:text="${ride.driverInitials}">DD</div>
+            <div class="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-primary text-primary-foreground text-sm font-semibold">
+              <span th:text="${ride.driverInitials}">DD</span>
+              <img th:if="${driverAvatarRideIds != null and driverAvatarRideIds.contains(ride.id)}" th:src="@{/rides/{id}/driver-avatar(id=${ride.id})}" alt="" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
+            </div>
             <div>
               <p class="font-display text-xl font-semibold" th:text="${ride.driver}">Demo Driver</p>
               <p class="text-sm text-muted-foreground" th:text="${ride.car} + ' · ' + ${#numbers.formatDecimal(ride.rating, 1, 1)} + '★'">Vehicle · 5★</p>
