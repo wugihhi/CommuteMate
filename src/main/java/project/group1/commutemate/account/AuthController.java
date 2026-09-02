@@ -46,7 +46,6 @@ public class AuthController {
 
         model.addAttribute("authenticated", false);
         model.addAttribute("mode", "signup".equals(mode) ? "signup" : "login");
-        model.addAttribute("selectedRole", "rider");
         if (error != null) {
             model.addAttribute("error", "Invalid email or password");
             model.addAttribute("loginError", true);

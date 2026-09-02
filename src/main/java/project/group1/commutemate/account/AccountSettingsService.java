@@ -112,6 +112,16 @@ public class AccountSettingsService {
     }
 
     @Transactional
+    public void enableDriver(String email) {
+        User user = requireUser(email);
+        if (user.getRole() == Role.DRIVER) {
+            return;
+        }
+        user.setRole(Role.DRIVER);
+        userRepository.save(user);
+    }
+
+    @Transactional
     public void updateVehicle(String email, UpdateVehicleRequest request) {
         User user = requireUser(email);
         if (user.getRole() != Role.DRIVER) {
@@ -172,11 +182,12 @@ public class AccountSettingsService {
         requirePassword(user, request.getCurrentPassword());
 
         String tombstone = "deleted+" + UUID.randomUUID() + "@commutemate.invalid";
+        // Driver-enabled members are still riders, so clean both sides of
+        // their account before deleting the user row.
         if (user.getRole() == Role.DRIVER) {
             deleteOrAnonymizeDriverRides(user.getEmail(), tombstone);
-        } else {
-            deleteOrAnonymizeRiderRequests(user.getEmail(), tombstone);
         }
+        deleteOrAnonymizeRiderRequests(user.getEmail(), tombstone);
 
         for (RideMessage message : messageRepository.findBySenderEmailIgnoreCase(user.getEmail())) {
             message.setSenderEmail(tombstone);

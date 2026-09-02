@@ -46,8 +46,6 @@
   /* ---------------------------------------------------------- auth page */
   var TAB_ACTIVE = ["bg-background", "text-foreground", "shadow-sm"];
   var TAB_INACTIVE = ["text-muted-foreground"];
-  var ROLE_ACTIVE = ["border-primary", "bg-primary/10", "text-primary"];
-  var ROLE_INACTIVE = ["border-border", "bg-background", "hover:bg-secondary"];
 
   function initAuthToggle() {
     var form = document.querySelector("[data-auth-form]");
@@ -112,16 +110,6 @@
       }
     });
 
-    // Role selector (sign-up only)
-    var roleInput = form.querySelector("input[name='role']");
-    var roleButtons = form.querySelectorAll("[data-role]");
-    roleButtons.forEach(function (b) {
-      b.addEventListener("click", function () {
-        roleButtons.forEach(function (x) { swapClasses(x, ROLE_ACTIVE, ROLE_INACTIVE); });
-        swapClasses(b, ROLE_INACTIVE, ROLE_ACTIVE);
-        if (roleInput) roleInput.value = b.getAttribute("data-role");
-      });
-    });
 
     setMode(modeInput.value || "login");
   }

@@ -1,33 +1,18 @@
 package project.group1.commutemate.account;
 
 /**
- * How a member wants to use CommuteMate.
+ * Account capability level.
  *
- * <p>The original design also had a {@code both} role, but a member who is
- * simultaneously offering and requesting rides made the dashboards and the
- * ride-request rules ambiguous, so registration offers driver or rider only.</p>
+ * <p>Every CommuteMate member is a rider. {@link #DRIVER} is an upgrade that
+ * adds driver capabilities without removing rider capabilities. Keeping the
+ * existing enum column preserves compatibility with deployed data while the
+ * application exposes both Spring Security authorities to upgraded members.</p>
  */
 public enum Role {
     DRIVER,
     RIDER;
 
-    /**
-     * Parse a role from user input. The registration form is validated before
-     * this runs, so anything unexpected here is a malformed request rather than
-     * a choice we can honour — fall back to the least-privileged role.
-     */
-    public static Role from(String value) {
-        if (value == null) {
-            return RIDER;
-        }
-
-        return switch (value.trim().toUpperCase()) {
-            case "DRIVER" -> DRIVER;
-            default -> RIDER;
-        };
-    }
-
-    /** Lower-case label used in the UI, e.g. "driver". */
+    /** Lower-case capability label used in compact UI contexts. */
     public String label() {
         return name().toLowerCase();
     }

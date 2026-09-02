@@ -13,10 +13,6 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 
-import project.group1.commutemate.account.RegisterRequest;
-import project.group1.commutemate.account.Role;
-import project.group1.commutemate.account.User;
-import project.group1.commutemate.account.UserRepository;
 
 @Controller
 public class RegisterController {
@@ -49,7 +45,6 @@ public class RegisterController {
             model.addAttribute("error", bindingResult.getAllErrors().get(0).getDefaultMessage());
             model.addAttribute("fullName", registerRequest.getFullName());
             model.addAttribute("email", registerRequest.getEmail());
-            model.addAttribute("selectedRole", selectedRoleOrEmpty(registerRequest.getRole()));
             model.addAttribute("fieldErrors", fieldErrors(bindingResult));
             return "auth";
         }
@@ -58,7 +53,9 @@ public class RegisterController {
         user.setFullName(registerRequest.getFullName());
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(registerRequest.getPassword()));
-        user.setRole(Role.from(registerRequest.getRole()));
+        // Every new member starts as a rider. Driver access is an explicit
+        // profile upgrade so registration stays simple and reversible in UX.
+        user.setRole(Role.RIDER);
 
         userRepository.save(user);
 
@@ -73,13 +70,4 @@ public class RegisterController {
         return errors;
     }
 
-    private String selectedRoleOrEmpty(String role) {
-        if (role == null) {
-            return "";
-        }
-        String normalized = role.trim().toLowerCase(Locale.ROOT);
-        return "rider".equals(normalized) || "driver".equals(normalized)
-                ? normalized
-                : "";
-    }
 }

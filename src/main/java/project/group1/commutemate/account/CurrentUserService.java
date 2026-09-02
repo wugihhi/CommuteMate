@@ -36,17 +36,16 @@ public class CurrentUserService {
         }
         return userRepository.findByEmailIgnoreCase(auth.getName())
                 .map(u -> {
-                    // Drivers earn per-ride points/eco-score; riders earn a
-                    // flat amount per completed ride and have no eco-score.
-                    int points;
-                    int ecoScore;
+                    // Every member can ride. Driver-enabled members can also
+                    // offer rides, so their profile total combines rewards from
+                    // both sides of CommuteMate while Eco-Score remains driver-only.
+                    int riderPoints = rewardService.totalPointsForRider(u.getEmail());
+                    int points = riderPoints;
+                    int ecoScore = 0;
                     if (u.getRole() == Role.DRIVER) {
                         RewardSummary reward = rewardService.summaryForDriver(u.getEmail());
-                        points = reward.totalPoints();
+                        points += reward.totalPoints();
                         ecoScore = reward.averageEcoScore();
-                    } else {
-                        points = rewardService.totalPointsForRider(u.getEmail());
-                        ecoScore = 0;
                     }
                     return new Profile(
                             u.getEmail(),

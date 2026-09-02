@@ -19,6 +19,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -150,6 +151,17 @@ public class ProfileController extends AuthenticatedController {
         }
     }
 
+    @PostMapping("/profile/driver/enable")
+    public String enableDriver(HttpServletRequest request,
+                               RedirectAttributes redirectAttributes) {
+        Profile profile = requireCurrentProfile();
+        accountSettingsService.enableDriver(profile.getEmail());
+        grantDriverAuthorities(request);
+        redirectAttributes.addFlashAttribute("driverSuccess",
+                "Driver access enabled. You can still use every rider feature.");
+        return "redirect:/profile#driving";
+    }
+
     @PostMapping("/profile/vehicle")
     public String updateVehicle(@Valid @ModelAttribute("vehicleForm") UpdateVehicleRequest form,
                                 BindingResult bindingResult,
@@ -275,6 +287,25 @@ public class ProfileController extends AuthenticatedController {
         rememberMe.setMaxAge(0);
         rememberMe.setHttpOnly(true);
         response.addCookie(rememberMe);
+    }
+
+    private void grantDriverAuthorities(HttpServletRequest request) {
+        Authentication current = SecurityContextHolder.getContext().getAuthentication();
+        if (current == null) {
+            return;
+        }
+        UsernamePasswordAuthenticationToken replacement = new UsernamePasswordAuthenticationToken(
+                current.getPrincipal(),
+                current.getCredentials(),
+                List.of(new SimpleGrantedAuthority("ROLE_RIDER"),
+                        new SimpleGrantedAuthority("ROLE_DRIVER")));
+        replacement.setDetails(current.getDetails());
+        SecurityContextHolder.getContext().setAuthentication(replacement);
+        if (request.getSession(false) != null) {
+            request.getSession(false).setAttribute(
+                    HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                    SecurityContextHolder.getContext());
+        }
     }
 
     private void replaceAuthenticatedEmail(String newEmail, HttpServletRequest request) {

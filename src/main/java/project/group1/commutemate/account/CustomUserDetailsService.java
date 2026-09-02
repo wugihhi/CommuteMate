@@ -22,10 +22,14 @@ public class CustomUserDetailsService implements UserDetailsService {
         User user = userRepository.findByEmailIgnoreCase(email == null ? "" : email.trim())
                 .orElseThrow(() -> new UsernameNotFoundException("No account found for " + email));
 
+        String[] authorities = user.getRole() == Role.DRIVER
+                ? new String[]{"ROLE_RIDER", "ROLE_DRIVER"}
+                : new String[]{"ROLE_RIDER"};
+
         return org.springframework.security.core.userdetails.User.builder()
                 .username(user.getEmail())
                 .password(user.getPassword())
-                .authorities("ROLE_" + user.getRole().name())
+                .authorities(authorities)
                 .build();
     }
 }

@@ -30,7 +30,13 @@ public class Profile {
     }
 
     public boolean isDriverCapable() { return role == Role.DRIVER; }
-    public boolean isRiderCapable() { return role == Role.RIDER; }
+
+    /** Every account remains rider-capable after enabling driver mode. */
+    public boolean isRiderCapable() { return true; }
+
+    public String getCapabilityLabel() {
+        return isDriverCapable() ? "Rider + Driver" : "Rider";
+    }
 
     public String getInitials() {
         if (fullName == null || fullName.isBlank()) {

@@ -72,14 +72,17 @@ class CurrentUserServiceTest {
         user.setRole(Role.DRIVER);
 
         when(userRepository.findByEmailIgnoreCase("driver@sfu.ca")).thenReturn(Optional.of(user));
+        when(rewardService.totalPointsForRider("driver@sfu.ca")).thenReturn(20);
         when(rewardService.summaryForDriver("driver@sfu.ca")).thenReturn(new RewardSummary(35, 75));
 
         CurrentUserService service = new CurrentUserService(userRepository, rewardService);
         Optional<Profile> profile = service.currentProfile();
 
         assertTrue(profile.isPresent());
-        assertEquals(35, profile.get().getPoints());
+        assertEquals(55, profile.get().getPoints());
         assertEquals(75, profile.get().getEcoScore());
+        assertTrue(profile.get().isRiderCapable());
+        assertTrue(profile.get().isDriverCapable());
     }
 
     @Test

@@ -24,27 +24,36 @@ class ProfileRideHistoryServiceTest {
     @Mock RideRequestRepository requestRepository;
 
     @Test
-    void driverHistoryContainsOnlyRidesWithCompletedRiders() {
+    void driverHistoryCombinesDriverAndRiderCompletedRidesNewestFirst() {
         User driver = user("driver@sfu.ca", Role.DRIVER);
-        Ride completed = ride(1L, LocalDateTime.of(2026, 8, 20, 8, 0));
-        RideRequest done = new RideRequest(completed, "rider@sfu.ca", "Rider One");
-        done.setStatus(RequestStatus.COMPLETED);
-        completed.getRequests().add(done);
 
-        Ride pending = ride(2L, LocalDateTime.of(2026, 8, 21, 8, 0));
-        RideRequest waiting = new RideRequest(pending, "other@sfu.ca", "Other Rider");
+        Ride drivenRide = ride(1L, LocalDateTime.of(2026, 8, 20, 8, 0));
+        RideRequest passenger = new RideRequest(drivenRide, "rider@sfu.ca", "Rider One");
+        passenger.setStatus(RequestStatus.COMPLETED);
+        drivenRide.getRequests().add(passenger);
+
+        Ride passengerRide = ride(3L, LocalDateTime.of(2026, 8, 25, 9, 0));
+        RideRequest ownRequest = new RideRequest(passengerRide, "driver@sfu.ca", "Driver As Rider");
+        ownRequest.setStatus(RequestStatus.COMPLETED);
+
+        Ride pendingDrive = ride(2L, LocalDateTime.of(2026, 8, 26, 8, 0));
+        RideRequest waiting = new RideRequest(pendingDrive, "other@sfu.ca", "Other Rider");
         waiting.setStatus(RequestStatus.CONFIRMED);
-        pending.getRequests().add(waiting);
+        pendingDrive.getRequests().add(waiting);
 
         when(rideRepository.findByDriverEmailIgnoreCase("driver@sfu.ca"))
-                .thenReturn(List.of(pending, completed));
+                .thenReturn(List.of(pendingDrive, drivenRide));
+        when(requestRepository.findByRiderEmailIgnoreCaseOrderByUpdatedAtDesc("driver@sfu.ca"))
+                .thenReturn(List.of(ownRequest));
 
         List<CompletedRideView> history = new ProfileRideHistoryService(rideRepository, requestRepository)
                 .completedRides(driver);
 
-        assertEquals(1, history.size());
-        assertEquals(1L, history.get(0).rideId());
-        assertEquals("1 rider", history.get(0).companion());
+        assertEquals(2, history.size());
+        assertEquals(3L, history.get(0).rideId());
+        assertEquals("Rider", history.get(0).roleLabel());
+        assertEquals(1L, history.get(1).rideId());
+        assertEquals("Driver", history.get(1).roleLabel());
     }
 
     @Test
@@ -78,7 +87,7 @@ class ProfileRideHistoryServiceTest {
     }
 
     private Ride ride(Long id, LocalDateTime departAt) {
-        Ride ride = new Ride("driver@sfu.ca", "Driver", "DR", "Metrotown", "SFU Burnaby",
+        Ride ride = new Ride("other-driver@sfu.ca", "Driver", "DR", "Metrotown", "SFU Burnaby",
                 departAt, 3, 1, 5, 29, 79, "2022 Toyota Corolla", 5.0, null);
         ride.setId(id);
         return ride;

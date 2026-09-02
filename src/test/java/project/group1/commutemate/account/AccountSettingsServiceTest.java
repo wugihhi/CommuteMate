@@ -61,6 +61,14 @@ class AccountSettingsServiceTest {
     }
 
     @Test
+    void enablingDriverUpgradesCapabilityWithoutCreatingAnotherAccount() {
+        service.enableDriver(EMAIL);
+
+        assertEquals(Role.DRIVER, user.getRole());
+        verify(userRepository).save(user);
+    }
+
+    @Test
     void changingEmailUpdatesEveryEmailKeyedDomainCopy() {
         UpdateEmailRequest request = new UpdateEmailRequest();
         request.setNewEmail("new.rider@sfu.ca");
@@ -152,6 +160,31 @@ class AccountSettingsServiceTest {
         assertEquals("Deleted member", completed.getRiderName());
         verify(requestRepository).save(completed);
         verify(requestRepository, never()).delete(completed);
+        verify(userRepository).delete(user);
+    }
+
+    @Test
+    void deletingDriverAlsoCleansTheirRiderRequests() {
+        user.setRole(Role.DRIVER);
+        when(passwordEncoder.matches("secret", "encoded")).thenReturn(true);
+        when(messageRepository.findBySenderEmailIgnoreCase(EMAIL)).thenReturn(List.of());
+        when(rideRepository.findByDriverEmailIgnoreCase(EMAIL)).thenReturn(List.of());
+
+        Ride ride = new Ride("other-driver@sfu.ca", "Other Driver", "OD", "Metrotown", "SFU Burnaby",
+                LocalDateTime.of(2026, 9, 1, 8, 0), 3, 1, 5, 29, 79,
+                "2022 Toyota Corolla", 5.0, null);
+        RideRequest active = new RideRequest(ride, EMAIL, "Riley Rider");
+        active.setStatus(RequestStatus.CONFIRMED);
+        when(requestRepository.findByRiderEmailIgnoreCaseOrderByUpdatedAtDesc(EMAIL))
+                .thenReturn(List.of(active));
+
+        DeleteAccountRequest request = new DeleteAccountRequest();
+        request.setCurrentPassword("secret");
+        request.setConfirmation("DELETE");
+
+        service.deleteAccount(EMAIL, request);
+
+        verify(requestRepository).delete(active);
         verify(userRepository).delete(user);
     }
 

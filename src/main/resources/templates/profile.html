@@ -31,7 +31,7 @@
             <div class="min-w-0">
               <div class="mb-2 flex flex-wrap items-center gap-2">
                 <span class="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
-                      th:text="${profile.role.label()}">Rider</span>
+                      th:text="${profile.capabilityLabel}">Rider</span>
                 <span class="inline-flex items-center gap-1 rounded-full border border-border bg-card/75 px-2.5 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
                   <svg class="h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                   SFU member
@@ -81,9 +81,9 @@
             <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             Security
           </a>
-          <a href="#vehicle" th:if="${profile.driverCapable}" class="profile-side-link">
+          <a href="#driving" class="profile-side-link">
             <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a2 2 0 0 0-1.56-1.95l-.88-.22L17.1 6.6A2 2 0 0 0 15.4 5H6.6a2 2 0 0 0-1.7 1.6l-1.46 4.08-.88.22A2 2 0 0 0 1 12.85V16h3"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
-            Vehicle
+            Driving
           </a>
           <a href="#rides" class="profile-side-link">
             <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M3 6h18"/><path d="M3 18h18"/></svg>
@@ -275,61 +275,109 @@
           </div>
         </section>
 
-        <!-- Vehicle: driver-only -->
-        <section id="vehicle" th:if="${profile.driverCapable}" class="profile-card scroll-mt-24" aria-labelledby="vehicle-heading" th:attr="data-profile-error=${profileErrorSection == 'vehicle'}">
+        <!-- Driving capability -->
+        <section id="driving" class="profile-card scroll-mt-24" aria-labelledby="driving-heading" th:attr="data-profile-error=${profileErrorSection == 'vehicle'}">
           <div class="profile-card-header">
             <div>
-              <h2 id="vehicle-heading" class="profile-card-title">Driver vehicle</h2>
-              <p class="profile-card-description">Give riders enough information to identify the right car at pickup.</p>
+              <h2 id="driving-heading" class="profile-card-title">Driving</h2>
+              <p class="profile-card-description">Offer rides when it suits you. Driver access is added to your account — it never replaces Rider access.</p>
             </div>
             <span class="profile-section-icon">
               <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a2 2 0 0 0-1.56-1.95l-.88-.22L17.1 6.6A2 2 0 0 0 15.4 5H6.6a2 2 0 0 0-1.7 1.6l-1.46 4.08-.88.22A2 2 0 0 0 1 12.85V16h3"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
             </span>
           </div>
           <div class="profile-card-body">
-            <div th:if="${vehicleSuccess}" class="profile-alert profile-alert-success" th:text="${vehicleSuccess}"></div>
-            <div th:if="${vehicleError}" class="profile-alert profile-alert-error" role="alert" tabindex="-1" data-profile-error-summary="data-profile-error-summary" th:text="${vehicleError}"></div>
-            <form th:action="@{/profile/vehicle}" th:object="${vehicleForm}" method="post" class="space-y-5">
-              <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <div class="profile-field">
-                  <label for="vehicleMake">Make</label>
-                  <input id="vehicleMake" th:field="*{make}" placeholder="Toyota" class="profile-input"
-                         th:classappend="${#fields.hasErrors('make')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('make')}" />
-                  <p class="profile-field-error" th:if="${#fields.hasErrors('make')}" th:errors="*{make}"></p>
+            <div th:if="${driverSuccess}" class="profile-alert profile-alert-success" th:text="${driverSuccess}"></div>
+
+            <div th:unless="${profile.driverCapable}" class="overflow-hidden rounded-2xl border border-primary/20 bg-primary/5">
+              <div class="p-5 sm:p-6">
+                <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div class="max-w-2xl">
+                    <div class="mb-3 inline-flex items-center gap-2 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                      <span class="h-1.5 w-1.5 rounded-full bg-primary"></span> Optional upgrade
+                    </div>
+                    <h3 class="font-display text-xl font-semibold tracking-tight">Become a driver</h3>
+                    <p class="mt-2 text-sm text-muted-foreground">Publish trips to campus, manage seat requests, and earn driver points and Eco-Score. Your current rider dashboard, ride requests, history, and rewards stay available.</p>
+                  </div>
+                  <form th:action="@{/profile/driver/enable}" method="post" class="shrink-0">
+                    <button type="submit" class="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                      <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14"/><path d="M6 13h12l-1.5-5h-9z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
+                      Become a driver
+                    </button>
+                  </form>
                 </div>
-                <div class="profile-field">
-                  <label for="vehicleModel">Model</label>
-                  <input id="vehicleModel" th:field="*{model}" placeholder="Corolla" class="profile-input"
-                         th:classappend="${#fields.hasErrors('model')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('model')}" />
-                  <p class="profile-field-error" th:if="${#fields.hasErrors('model')}" th:errors="*{model}"></p>
-                </div>
-                <div class="profile-field">
-                  <label for="vehicleYear">Year</label>
-                  <input id="vehicleYear" type="number" th:field="*{year}" min="1990" max="2030" placeholder="2022" class="profile-input"
-                         th:classappend="${#fields.hasErrors('year')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('year')}" />
-                  <p class="profile-field-error" th:if="${#fields.hasErrors('year')}" th:errors="*{year}"></p>
-                </div>
-                <div class="profile-field">
-                  <label for="vehicleColor">Color</label>
-                  <input id="vehicleColor" th:field="*{color}" placeholder="White" class="profile-input"
-                         th:classappend="${#fields.hasErrors('color')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('color')}" />
-                  <p class="profile-field-error" th:if="${#fields.hasErrors('color')}" th:errors="*{color}"></p>
-                </div>
-                <div class="profile-field sm:col-span-1 lg:col-span-2">
-                  <label for="vehiclePlate">Licence plate</label>
-                  <input id="vehiclePlate" th:field="*{plate}" placeholder="ABC 123" class="profile-input uppercase"
-                         th:classappend="${#fields.hasErrors('plate')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('plate')}" />
-                  <p class="profile-field-error" th:if="${#fields.hasErrors('plate')}" th:errors="*{plate}"></p>
+                <div class="mt-5 grid gap-2 border-t border-primary/20 pt-5 text-xs text-muted-foreground sm:grid-cols-3">
+                  <span class="flex items-center gap-2"><svg class="h-4 w-4 text-primary" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>Create and manage rides</span>
+                  <span class="flex items-center gap-2"><svg class="h-4 w-4 text-primary" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>Keep all Rider features</span>
+                  <span class="flex items-center gap-2"><svg class="h-4 w-4 text-primary" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>One account, both modes</span>
                 </div>
               </div>
-              <div class="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4">
-                <svg class="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-                <p class="text-xs text-muted-foreground">Vehicle details are shown only where they help coordinate a ride. Avoid adding personal information in these fields.</p>
+            </div>
+
+            <div th:if="${profile.driverCapable}" class="space-y-5">
+              <div class="flex flex-col gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-start gap-3">
+                  <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+                    <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>
+                  </span>
+                  <div>
+                    <p class="text-sm font-semibold">Driver access is active</p>
+                    <p class="mt-0.5 text-xs text-muted-foreground">You can switch between Ride and Drive anytime. Rider access remains active.</p>
+                  </div>
+                </div>
+                <a th:href="@{/dashboard/driver}" class="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground">Open driver dashboard</a>
               </div>
-              <div class="flex justify-end border-t border-border pt-5">
-                <button type="submit" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2">Save vehicle</button>
+
+              <div>
+                <div class="mb-3">
+                  <h3 class="text-sm font-semibold">Vehicle information</h3>
+                  <p class="mt-1 text-xs text-muted-foreground">Help riders identify the right car at pickup.</p>
+                </div>
+                <div th:if="${vehicleSuccess}" class="profile-alert profile-alert-success" th:text="${vehicleSuccess}"></div>
+                <div th:if="${vehicleError}" class="profile-alert profile-alert-error" role="alert" tabindex="-1" data-profile-error-summary="data-profile-error-summary" th:text="${vehicleError}"></div>
+                <form th:action="@{/profile/vehicle}" th:object="${vehicleForm}" method="post" class="space-y-5">
+                  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div class="profile-field">
+                      <label for="vehicleMake">Make</label>
+                      <input id="vehicleMake" th:field="*{make}" placeholder="Toyota" class="profile-input"
+                             th:classappend="${#fields.hasErrors('make')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('make')}" />
+                      <p class="profile-field-error" th:if="${#fields.hasErrors('make')}" th:errors="*{make}"></p>
+                    </div>
+                    <div class="profile-field">
+                      <label for="vehicleModel">Model</label>
+                      <input id="vehicleModel" th:field="*{model}" placeholder="Corolla" class="profile-input"
+                             th:classappend="${#fields.hasErrors('model')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('model')}" />
+                      <p class="profile-field-error" th:if="${#fields.hasErrors('model')}" th:errors="*{model}"></p>
+                    </div>
+                    <div class="profile-field">
+                      <label for="vehicleYear">Year</label>
+                      <input id="vehicleYear" type="number" th:field="*{year}" min="1990" max="2030" placeholder="2022" class="profile-input"
+                             th:classappend="${#fields.hasErrors('year')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('year')}" />
+                      <p class="profile-field-error" th:if="${#fields.hasErrors('year')}" th:errors="*{year}"></p>
+                    </div>
+                    <div class="profile-field">
+                      <label for="vehicleColor">Color</label>
+                      <input id="vehicleColor" th:field="*{color}" placeholder="White" class="profile-input"
+                             th:classappend="${#fields.hasErrors('color')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('color')}" />
+                      <p class="profile-field-error" th:if="${#fields.hasErrors('color')}" th:errors="*{color}"></p>
+                    </div>
+                    <div class="profile-field sm:col-span-1 lg:col-span-2">
+                      <label for="vehiclePlate">Licence plate</label>
+                      <input id="vehiclePlate" th:field="*{plate}" placeholder="ABC 123" class="profile-input uppercase"
+                             th:classappend="${#fields.hasErrors('plate')} ? ' field-error' : ''" th:attr="aria-invalid=${#fields.hasErrors('plate')}" />
+                      <p class="profile-field-error" th:if="${#fields.hasErrors('plate')}" th:errors="*{plate}"></p>
+                    </div>
+                  </div>
+                  <div class="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4">
+                    <svg class="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                    <p class="text-xs text-muted-foreground">Vehicle details are shown only where they help coordinate a ride. Avoid adding personal information in these fields.</p>
+                  </div>
+                  <div class="flex justify-end border-t border-border pt-5">
+                    <button type="submit" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-sm bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2">Save vehicle</button>
+                  </div>
+                </form>
               </div>
-            </form>
+            </div>
           </div>
         </section>
 

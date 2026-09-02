@@ -18,11 +18,6 @@ public class RegisterRequest {
     @Size(min = 6, message = "Password must be at least 6 characters")
     private String password;
 
-    @NotBlank(message = "Please select whether you are a rider or driver")
-    @Pattern(regexp = "^(?:\\s*|(?i:rider|driver))$",
-             message = "Role must be rider or driver")
-    private String role;
-
     public String getFullName() {
         return fullName;
     }
@@ -45,13 +40,5 @@ public class RegisterRequest {
 
     public void setPassword(String password) {
         this.password = password;
-    }
-
-    public String getRole() {
-        return role;
-    }
-
-    public void setRole(String role) {
-        this.role = role;
     }
 }

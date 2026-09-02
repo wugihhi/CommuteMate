@@ -1,6 +1,8 @@
 package project.group1.commutemate.account;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -16,12 +18,17 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import project.group1.commutemate.notification.NotificationService;
@@ -74,6 +81,11 @@ class ProfileControllerTest {
                 new CompletedRideView(7L, "Metrotown", "SFU Burnaby", "Aug 20, 2026", "8:10 AM", "Alex Driver", "Rider", 10)));
     }
 
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
     @Test
     void profilePageShowsNewAccountExperience() throws Exception {
         mockMvc.perform(get("/profile"))
@@ -83,7 +95,30 @@ class ProfileControllerTest {
                 .andExpect(content().string(containsString("Completed rides")))
                 .andExpect(content().string(containsString("Metrotown")))
                 .andExpect(content().string(containsString("Sign-in email")))
+                .andExpect(content().string(containsString("Become a driver")))
+                .andExpect(content().string(containsString("Keep all Rider features")))
                 .andExpect(content().string(containsString("Danger zone")));
+    }
+
+    @Test
+    void enablingDriverKeepsRiderAuthorityAndAddsDriverAuthority() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        SIGNED_IN_EMAIL, "unused", List.of(new SimpleGrantedAuthority("ROLE_RIDER"))));
+
+        mockMvc.perform(post("/profile/driver/enable"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/profile#driving"))
+                .andExpect(flash().attribute("driverSuccess",
+                        "Driver access enabled. You can still use every rider feature."));
+
+        verify(accountSettingsService).enableDriver(SIGNED_IN_EMAIL);
+        List<String> authorities = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .toList();
+        assertEquals(2, authorities.size());
+        assertTrue(authorities.contains("ROLE_RIDER"));
+        assertTrue(authorities.contains("ROLE_DRIVER"));
     }
 
     @Test

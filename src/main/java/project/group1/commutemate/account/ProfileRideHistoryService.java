@@ -1,5 +1,7 @@
 package project.group1.commutemate.account;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -25,26 +27,39 @@ public class ProfileRideHistoryService {
     }
 
     public List<CompletedRideView> completedRides(User user) {
+        List<HistoryEntry> history = new ArrayList<>();
+        addCompletedRiderRides(history, user.getEmail());
         if (user.getRole() == Role.DRIVER) {
-            return rideRepository.findByDriverEmailIgnoreCase(user.getEmail()).stream()
-                    .filter(this::hasCompletedRider)
-                    .sorted(Comparator.comparing(Ride::getDepartAt,
-                            Comparator.nullsLast(Comparator.reverseOrder())))
-                    .map(ride -> new CompletedRideView(
-                            ride.getId(), ride.getFrom(), ride.getTo(), ride.getDepartDate(), ride.getDepartTime(),
-                            completedRiderLabel(ride), "Driver", ride.getPoints()))
-                    .toList();
+            addCompletedDriverRides(history, user.getEmail());
         }
 
-        return requestRepository.findByRiderEmailIgnoreCaseOrderByUpdatedAtDesc(user.getEmail()).stream()
-                .filter(request -> request.getStatus() == RequestStatus.COMPLETED)
-                .map(RideRequest::getRide)
-                .sorted(Comparator.comparing(Ride::getDepartAt,
-                        Comparator.nullsLast(Comparator.reverseOrder())))
-                .map(ride -> new CompletedRideView(
-                        ride.getId(), ride.getFrom(), ride.getTo(), ride.getDepartDate(), ride.getDepartTime(),
-                        ride.getDriver(), "Rider", RIDER_POINTS_PER_COMPLETED_RIDE))
-                .toList();
+        history.sort(Comparator.comparing(
+                HistoryEntry::departAt,
+                Comparator.nullsLast(Comparator.reverseOrder())));
+        return history.stream().map(HistoryEntry::view).toList();
+    }
+
+    private void addCompletedDriverRides(List<HistoryEntry> history, String email) {
+        for (Ride ride : rideRepository.findByDriverEmailIgnoreCase(email)) {
+            if (!hasCompletedRider(ride)) {
+                continue;
+            }
+            history.add(new HistoryEntry(ride.getDepartAt(), new CompletedRideView(
+                    ride.getId(), ride.getFrom(), ride.getTo(), ride.getDepartDate(), ride.getDepartTime(),
+                    completedRiderLabel(ride), "Driver", ride.getPoints())));
+        }
+    }
+
+    private void addCompletedRiderRides(List<HistoryEntry> history, String email) {
+        for (RideRequest request : requestRepository.findByRiderEmailIgnoreCaseOrderByUpdatedAtDesc(email)) {
+            if (request.getStatus() != RequestStatus.COMPLETED) {
+                continue;
+            }
+            Ride ride = request.getRide();
+            history.add(new HistoryEntry(ride.getDepartAt(), new CompletedRideView(
+                    ride.getId(), ride.getFrom(), ride.getTo(), ride.getDepartDate(), ride.getDepartTime(),
+                    ride.getDriver(), "Rider", RIDER_POINTS_PER_COMPLETED_RIDE)));
+        }
     }
 
     private boolean hasCompletedRider(Ride ride) {
@@ -56,5 +71,8 @@ public class ProfileRideHistoryService {
                 .filter(request -> request.getStatus() == RequestStatus.COMPLETED)
                 .count();
         return riders == 1 ? "1 rider" : riders + " riders";
+    }
+
+    private record HistoryEntry(LocalDateTime departAt, CompletedRideView view) {
     }
 }
